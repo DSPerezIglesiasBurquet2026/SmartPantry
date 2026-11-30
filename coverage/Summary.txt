@@ -1,0 +1,26 @@
+Summary
+  Generated on: 30/11/2026 - 09:41:58
+  Coverage date: 30/11/2026 - 09:41:47
+  Parser: Cobertura
+  Assemblies: 1
+  Classes: 4
+  Files: 4
+  Line coverage: 95.5%
+  Covered lines: 107
+  Uncovered lines: 5
+  Coverable lines: 112
+  Total lines: 221
+  Branch coverage: 90.4% (38 of 42)
+  Covered branches: 38
+  Total branches: 42
+  Method coverage: 95.4% (21 of 22)
+  Full method coverage: 90.9% (20 of 22)
+  Covered methods: 21
+  Fully covered methods: 20
+  Total methods: 22
+
+SmartPantry.Domain                                               95.5%
+  SmartPantry.Preferencias.ComparadorPreferenciasDomainService   93.5%
+  SmartPantry.Preferencias.EvaluacionAdvertenciaResultado         100%
+  SmartPantry.Preferencias.PreferenciaUsuario                    92.6%
+  SmartPantry.Preferencias.TextoNormalizador                      100%

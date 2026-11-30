@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using SmartPantry.Preferencias;
 
 namespace SmartPantry.Productos;
 
@@ -18,4 +19,8 @@ public class ResultadoBusquedaProductoDto
     public EstadoBusquedaProducto Estado { get; set; }
     public bool Encontrado => Estado == EstadoBusquedaProducto.Encontrado;
     public string? MensajeError { get; set; }
+
+    // RF-12: advertencia informativa evaluada según las preferencias del usuario autenticado.
+    // Es null cuando el producto no fue encontrado o hubo un error del servicio externo.
+    public EvaluacionAdvertenciaProductoDto? Advertencia { get; set; }
 }

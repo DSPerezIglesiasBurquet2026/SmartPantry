@@ -5,7 +5,7 @@
 **Semana:** Semana 2 de 4 (14/11/2026 - 20/11/2026)  
 **Requerimientos Cubiertos:** RF-05 (Búsqueda por código), RF-06 (Búsqueda por texto), RF-07 (Detalle de producto), RF-09 (Datos incompletos), HU-02  
 **Nivel de Dificultad:** Media (Componente Angular rico, pestañas de búsqueda, modal de detalle, manejo de estados vacíos/error y Nutri-Score)  
-**Rama asignada:** `feature/29-frontend-catalogo-busqueda-detalle`
+**Rama asignada:** `feature/22-frontend-catalogo-busqueda-detalle`
 
 ---
 
@@ -69,6 +69,6 @@ Actualmente la aplicación solo cuenta con la pantalla de Despensa. Para cumplir
 ---
 
 ## 5. Instrucciones de PR
-1. Crear rama `feature/29-frontend-catalogo-busqueda-detalle` desde `main` actualizado.
-2. Commits: `feat: implementar vista de catalogo de productos y modal de detalle (#29)`.
-3. Abrir Pull Request hacia `main`, vincular con `Closes #29` y solicitar revisión a `@manuelperezseg` y `@puma189`.
+1. Crear rama `feature/22-frontend-catalogo-busqueda-detalle` desde `main` actualizado.
+2. Commits: `feat: implementar vista de catalogo de productos y modal de detalle`.
+3. Abrir Pull Request hacia `main`, vincular con el issue y solicitar revisión a `@manuelperezseg` y `@puma189`.

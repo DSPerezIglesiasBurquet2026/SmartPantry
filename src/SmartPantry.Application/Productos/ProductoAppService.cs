@@ -4,6 +4,7 @@ using System.Net.Http;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using SmartPantry.ClientesExternos;
+using SmartPantry.Preferencias;
 using Volo.Abp.Application.Dtos;
 using Volo.Abp.Domain.Repositories;
 using System.Net;
@@ -20,21 +21,26 @@ public class ProductoAppService : SmartPantryAppService, IProductoAppService
         "Se ha alcanzado el límite de solicitudes a Open Food Facts. Intente más tarde.";
     private const string MensajeServicioNoDisponible =
         "Ocurrió un error al comunicarse con el servicio externo de productos.";
+    private const string MensajeAdvertenciaNoDisponible =
+        "No fue posible evaluar las advertencias de este producto en este momento.";
 
     private readonly IRepository<Producto, Guid> _productoRepository;
     private readonly IExternalProductCatalogClient _externalCatalogClient;
     private readonly ILogger<ProductoAppService> _logger;
+    private readonly IAdvertenciaProductoEvaluador _advertenciaEvaluador;
 
     private readonly ProductoToProductoDtoMapper _mapper = new();
 
     public ProductoAppService(
         IRepository<Producto, Guid> productoRepository,
         IExternalProductCatalogClient externalCatalogClient,
-        ILogger<ProductoAppService> logger)
+        ILogger<ProductoAppService> logger,
+        IAdvertenciaProductoEvaluador advertenciaEvaluador)
     {
         _productoRepository = productoRepository;
         _externalCatalogClient = externalCatalogClient;
         _logger = logger;
+        _advertenciaEvaluador = advertenciaEvaluador;
     }
 
     public async Task<ResultadoBusquedaProductoDto> GetBuscarPorCodigoAsync(BuscarProductoPorCodigoInputDto input)
@@ -53,7 +59,9 @@ public class ProductoAppService : SmartPantryAppService, IProductoAppService
                 };
             }
 
-            return MapearResultado(externalProduct);
+            var resultado = MapearResultado(externalProduct);
+            await AgregarAdvertenciaAsync(resultado);
+            return resultado;
         }
         catch (HttpRequestException ex) when (ex.StatusCode == (HttpStatusCode)429)
         {
@@ -87,6 +95,7 @@ public class ProductoAppService : SmartPantryAppService, IProductoAppService
                 input.Texto.Trim(), input.SkipCount, input.MaxResultCount);
 
             var items = externos.Items.Select(MapearResultado).ToList();
+            await AgregarAdvertenciasAsync(items);
             return new PagedResultDto<ResultadoBusquedaProductoDto>(externos.TotalCount, items);
         }
         catch (HttpRequestException ex) when (ex.StatusCode == (HttpStatusCode)429)
@@ -152,6 +161,58 @@ public class ProductoAppService : SmartPantryAppService, IProductoAppService
         var dtos = _mapper.Map(productos);
         return new PagedResultDto<ProductoDto>(totalCount, dtos);
     }
+
+    // RF-12: si falla la evaluación NO se informa ausencia de riesgo (RN-2): queda "no verificable".
+    // Además un fallo acá no debe disfrazarse de "error del servicio externo".
+    private async Task AgregarAdvertenciaAsync(ResultadoBusquedaProductoDto resultado)
+    {
+        try
+        {
+            resultado.Advertencia = await _advertenciaEvaluador.EvaluarAsync(
+                resultado.Ingredientes, resultado.Alergenos);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error evaluando advertencias del producto {Barcode}", resultado.Barcode);
+            resultado.Advertencia = AdvertenciaNoDisponible();
+        }
+    }
+
+    private async Task AgregarAdvertenciasAsync(List<ResultadoBusquedaProductoDto> items)
+    {
+        if (items.Count == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            var evaluaciones = await _advertenciaEvaluador.EvaluarVariosAsync(
+                items.Select(i => (Ingredientes: (List<string>?)i.Ingredientes, Alergenos: (List<string>?)i.Alergenos)).ToList());
+
+            for (var i = 0; i < items.Count; i++)
+            {
+                items[i].Advertencia = evaluaciones[i];
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error evaluando advertencias de la búsqueda por texto");
+            foreach (var item in items)
+            {
+                item.Advertencia = AdvertenciaNoDisponible();
+            }
+        }
+    }
+
+    private static EvaluacionAdvertenciaProductoDto AdvertenciaNoDisponible() => new()
+    {
+        Estado = EstadoVerificacionAlergenos.NoVerificable,
+        Mensaje = MensajeAdvertenciaNoDisponible,
+        Coincidencias = new List<string>(),
+        Leyenda = AdvertenciaConsts.Leyenda,
+        GeneraAdvertencia = true
+    };
 
     private static ResultadoBusquedaProductoDto MapearResultado(ExternalProductDto p) => new()
     {
