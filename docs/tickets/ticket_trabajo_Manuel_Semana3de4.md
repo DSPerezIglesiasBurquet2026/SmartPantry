@@ -5,7 +5,7 @@
 **Semana:** Semana 3 de 4 (21/11/2026 - 27/11/2026)  
 **Requerimientos Cubiertos:** HU-05 (Métricas de integración externa), RN-5 (No persistir datos sensibles ni payloads completos), RF-04 (Administración), RNF Observabilidad  
 **Nivel de Dificultad:** Alta (Interceptores HTTP DelegatingHandler, persistencia agregada, autorización RBAC de administrador)  
-**Rama asignada:** `feature/31-observabilidad-metricas-admin`
+**Rama asignada:** `feature/23-observabilidad-metricas-admin`
 
 ---
 
@@ -71,6 +71,6 @@ El objetivo de este ticket es capturar automáticamente el rendimiento y los có
 ---
 
 ## 5. Instrucciones de PR
-1. Crear rama `feature/31-observabilidad-metricas-admin` desde `main` actualizado.
-2. Commits: `feat: interceptor de telemetria y api de metricas para admin (#31)`.
-3. Abrir Pull Request hacia `main`, vincular con `Closes #31` y solicitar revisión a `@genaburquet` y `@puma189`.
+1. Crear rama `feature/23-observabilidad-metricas-admin` desde `main` actualizado.
+2. Commits: `feat: interceptor de telemetria y api de metricas para admin (#23)`.
+3. Abrir Pull Request hacia `main`, vincular con `Closes #23` y solicitar revisión a `@genaburquet` y `@puma189`.
