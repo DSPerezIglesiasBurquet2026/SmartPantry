@@ -5,7 +5,7 @@
 **Semana:** Semana 2 de 4 (14/11/2026 - 20/11/2026)  
 **Requerimientos Cubiertos:** RF-03 (Preferencias), RF-12 (Advertencias), RN-1 (Aviso de no diagnóstico), RN-2 (Datos ausentes no son ausencia de riesgo), HU-01, HU-04  
 **Nivel de Dificultad:** Muy Alta (DDD Domain Services, reglas de negocio críticas, EF Core Value Objects / colecciones, prueba de integración obligatoria)  
-**Rama asignada:** `feature/28-preferencias-motor-advertencias`
+**Rama asignada:** `feature/21-preferencias-motor-advertencias`
 
 ---
 
@@ -76,6 +76,6 @@ El objetivo de este ticket es crear la entidad de preferencias por usuario, el s
 ---
 
 ## 5. Instrucciones de PR
-1. Crear rama `feature/28-preferencias-motor-advertencias` desde `main` actualizado.
-2. Commits: `feat: implementar modelo de preferencias y motor de advertencias (#28)`.
-3. Abrir Pull Request hacia `main`, vincular con `Closes #28` y solicitar revisión a `@genaburquet` y `@puma189`.
+1. Crear rama `feature/21-preferencias-motor-advertencias` desde `main` actualizado.
+2. Commits: `feat: implementar modelo de preferencias y motor de advertencias (#21)`.
+3. Abrir Pull Request hacia `main`, vincular el issue y solicitar revisión a `@genaburquet` y `@puma189`.

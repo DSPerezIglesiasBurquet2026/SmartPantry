@@ -1,4 +1,5 @@
-﻿using System;
+﻿// Único cambio respecto del original: el constructor de ProductoAppService ahora recibe IAdvertenciaProductoEvaluador.
+using System;
 using System.Net;
 using System.Net.Http;
 using System.Threading.Tasks;
@@ -7,6 +8,7 @@ using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Shouldly;
 using SmartPantry.ClientesExternos;
+using SmartPantry.Preferencias;
 using Volo.Abp.Domain.Repositories;
 using Xunit;
 
@@ -16,15 +18,20 @@ public class ProductoAppService_ExternalCatalog_Tests
 {
     private readonly IExternalProductCatalogClient _mockExternalClient;
     private readonly IRepository<Producto, Guid> _mockProductoRepository;
+    private readonly IAdvertenciaProductoEvaluador _mockAdvertenciaEvaluador;
     private readonly ProductoAppService _appService;
 
     public ProductoAppService_ExternalCatalog_Tests()
     {
         _mockExternalClient = Substitute.For<IExternalProductCatalogClient>();
         _mockProductoRepository = Substitute.For<IRepository<Producto, Guid>>();
+        _mockAdvertenciaEvaluador = Substitute.For<IAdvertenciaProductoEvaluador>();
 
         _appService = new ProductoAppService(
-            _mockProductoRepository, _mockExternalClient, NullLogger<ProductoAppService>.Instance);
+            _mockProductoRepository,
+            _mockExternalClient,
+            NullLogger<ProductoAppService>.Instance,
+            _mockAdvertenciaEvaluador);
     }
 
     [Fact]

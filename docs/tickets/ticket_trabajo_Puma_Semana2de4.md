@@ -5,7 +5,7 @@
 **Semana:** Semana 2 de 4 (14/11/2026 - 20/11/2026)  
 **Requerimientos Cubiertos:** RF-13 (Vencimientos próximos), RF-14 (Notas privadas), RF-15 (Advertencias de vencimiento), HU-04, HU-06  
 **Nivel de Dificultad:** Media (Integración de campo nota en componentes existentes, cálculo visual de fechas y badges de alerta en Angular)  
-**Rama asignada:** `feature/30-frontend-notas-y-alertas-despensa`
+**Rama asignada:** `feature/23-frontend-notas-y-alertas-despensa`
 
 ---
 
@@ -64,6 +64,6 @@ El objetivo de este ticket es actualizar la pantalla "Mi Despensa" para que el u
 ---
 
 ## 5. Instrucciones de PR
-1. Crear rama `feature/30-frontend-notas-y-alertas-despensa` desde `main` actualizado.
-2. Commits: `feat: agregar visualizacion de notas y badges de vencimiento (#30)`.
-3. Abrir Pull Request hacia `main`, vincular con `Closes #30` y solicitar revisión a `@manuelperezseg` y `@genaburquet`.
+1. Crear rama `feature/23-frontend-notas-y-alertas-despensa` desde `main` actualizado.
+2. Commits: `feat: agregar visualizacion de notas y badges de vencimiento (#23)`.
+3. Abrir Pull Request hacia `main`, vincular el issue y solicitar revisión a `@manuelperezseg` y `@genaburquet`.

@@ -1,8 +1,14 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Volo.Abp.AuditLogging.EntityFrameworkCore;
 using SmartPantry.Authors;
 using SmartPantry.Books;
-using SmartPantry.Productos; 
+using SmartPantry.Productos;
 using Volo.Abp.BackgroundJobs.EntityFrameworkCore;
 using Volo.Abp.BlobStoring.Database.EntityFrameworkCore;
 using Volo.Abp.Data;
@@ -16,6 +22,8 @@ using Volo.Abp.PermissionManagement.EntityFrameworkCore;
 using Volo.Abp.SettingManagement.EntityFrameworkCore;
 using Volo.Abp.OpenIddict.EntityFrameworkCore;
 using SmartPantry.Despensa;
+using SmartPantry.Preferencias;
+using SmartPantry.Metricas;
 
 namespace SmartPantry.EntityFrameworkCore;
 
@@ -36,6 +44,11 @@ public class SmartPantryDbContext :
     public DbSet<AdvertenciaVencimiento> AdvertenciasVencimiento { get; set; }
 
     public DbSet<Producto> Productos { get; set; }
+
+    // 👇 Semana 2 (RF-03 / RF-12): preferencias alimentarias por usuario
+    public DbSet<PreferenciaUsuario> PreferenciasUsuario { get; set; }
+
+    public DbSet<RegistroLlamadaExterna> RegistrosLlamadasExternas { get; set; }
 
     #region Entities from the modules
 
@@ -150,6 +163,54 @@ public class SmartPantryDbContext :
             // REGLA DE NEGOCIO (TP-08): Índice único por Ítem y Tipo de Advertencia
             // Esto refuerza la ausencia de duplicados a nivel estructural en la base de datos
             b.HasIndex(x => new { x.ItemDespensaId, x.Tipo }).IsUnique();
+        });
+
+        // 👇 Semana 2 (RF-03 / RF-12): PreferenciaUsuario
+        // Las listas de strings se guardan como JSON en una sola columna.
+        var listaStringConverter = new ValueConverter<List<string>, string>(
+            v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
+            v => string.IsNullOrWhiteSpace(v)
+                ? new List<string>()
+                : JsonSerializer.Deserialize<List<string>>(v, (JsonSerializerOptions?)null) ?? new List<string>());
+
+        var listaStringComparer = new ValueComparer<List<string>>(
+            (a, b) => ReferenceEquals(a, b) || (a != null && b != null && a.SequenceEqual(b)),
+            v => v.Aggregate(0, (hash, s) => HashCode.Combine(hash, s.GetHashCode())),
+            v => v.ToList());
+
+        builder.Entity<PreferenciaUsuario>(b =>
+        {
+            b.ToTable(SmartPantryConsts.DbTablePrefix + "PreferenciasUsuario", SmartPantryConsts.DbSchema);
+            b.ConfigureByConvention(); // Auditorías, soft delete e Id base de ABP
+
+            b.Property(x => x.UserId).IsRequired();
+            b.Property(x => x.MostrarAlertas).IsRequired();
+
+            b.Property(x => x.AlergenosVigilados)
+                .IsRequired()
+                .HasConversion(listaStringConverter, listaStringComparer);
+
+            b.Property(x => x.IngredientesVigilados)
+                .IsRequired()
+                .HasConversion(listaStringConverter, listaStringComparer);
+
+            // Una única fila de preferencias por usuario
+            b.HasIndex(x => x.UserId).IsUnique();
+        });
+
+        builder.Entity<RegistroLlamadaExterna>(b =>
+        {
+            b.ToTable(SmartPantryConsts.DbTablePrefix + "RegistrosLlamadasExternas", SmartPantryConsts.DbSchema);
+            b.ConfigureByConvention();
+
+            b.Property(x => x.TipoOperacion).IsRequired();
+            b.Property(x => x.DuracionMs).IsRequired();
+            b.Property(x => x.CodigoHttp).IsRequired();
+            b.Property(x => x.EsExitosa).IsRequired();
+            b.Property(x => x.FechaUtc).IsRequired();
+
+            // Índice requerido por el ticket para consultas de rango temporal
+            b.HasIndex(x => x.FechaUtc);
         });
     }
 }

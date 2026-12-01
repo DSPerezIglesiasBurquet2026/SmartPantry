@@ -5,7 +5,7 @@
 **Semana:** Semana 3 de 4 (21/11/2026 - 27/11/2026)  
 **Requerimientos Cubiertos:** RNF Usabilidad, RNF Ética y datos, RN-1 (Aviso médico), RN-2 (Transparencia de datos)  
 **Nivel de Dificultad:** Media (Diseño de layout, routing en ABP Angular, banners éticos y pruebas de presentación)  
-**Rama asignada:** `feature/33-dashboard-home-navegacion-limpieza`
+**Rama asignada:** `feature/25-dashboard-home-navegacion-limpieza`
 
 ---
 
