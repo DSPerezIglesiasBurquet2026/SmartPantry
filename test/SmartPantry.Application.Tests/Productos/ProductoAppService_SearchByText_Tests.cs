@@ -1,3 +1,7 @@
+// Cambios respecto del original:
+//  - constructor de ProductoAppService con IAdvertenciaProductoEvaluador (4º argumento)
+//  - el mock del evaluador devuelve una evaluación por ítem por defecto
+//  - sección nueva "Advertencias RF-12" al final de la clase
 using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
@@ -9,6 +13,7 @@ using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Shouldly;
 using SmartPantry.ClientesExternos;
+using SmartPantry.Preferencias;
 using Volo.Abp.Application.Dtos;
 using Volo.Abp.Domain.Repositories;
 using Xunit;
@@ -20,16 +25,37 @@ public class ProductoAppService_SearchByText_Tests
 {
     private readonly IExternalProductCatalogClient _mockExternalClient;
     private readonly IRepository<Producto, Guid> _mockProductoRepository;
+    private readonly IAdvertenciaProductoEvaluador _mockEvaluador;
     private readonly ProductoAppService _appService;
 
     public ProductoAppService_SearchByText_Tests()
     {
         _mockExternalClient = Substitute.For<IExternalProductCatalogClient>();
         _mockProductoRepository = Substitute.For<IRepository<Producto, Guid>>();
+        _mockEvaluador = Substitute.For<IAdvertenciaProductoEvaluador>();
+
+        // Por defecto: una evaluación "Seguro" por cada producto recibido
+        _mockEvaluador
+            .EvaluarVariosAsync(Arg.Any<IReadOnlyList<(List<string>? Ingredientes, List<string>? Alergenos)>>())
+            .Returns(ci => Task.FromResult(
+                ci.Arg<IReadOnlyList<(List<string>? Ingredientes, List<string>? Alergenos)>>()
+                    .Select(_ => EvaluacionSeguro())
+                    .ToList()));
 
         _appService = new ProductoAppService(
-            _mockProductoRepository, _mockExternalClient, NullLogger<ProductoAppService>.Instance);
+            _mockProductoRepository,
+            _mockExternalClient,
+            NullLogger<ProductoAppService>.Instance,
+            _mockEvaluador);
     }
+
+    private static EvaluacionAdvertenciaProductoDto EvaluacionSeguro() => new()
+    {
+        Estado = EstadoVerificacionAlergenos.Seguro,
+        Mensaje = AdvertenciaConsts.MensajeSeguro,
+        Leyenda = AdvertenciaConsts.Leyenda,
+        GeneraAdvertencia = false
+    };
 
     private static BuscarProductoPorTextoInputDto Input(string texto, int skip = 0, int max = 10) =>
         new() { Texto = texto, SkipCount = skip, MaxResultCount = max };
@@ -239,5 +265,105 @@ public class ProductoAppService_SearchByText_Tests
         var contexto = new ValidationContext(dto);
         var esValido = Validator.TryValidateObject(dto, contexto, resultados, validateAllProperties: true);
         return (esValido, resultados);
+    }
+
+    // ---------- Advertencias RF-12 ----------
+
+    [Fact]
+    public async Task BuscarPorTexto_DebeAdjuntarUnaAdvertenciaPorItemEnElMismoOrden()
+    {
+        ClienteDevuelve(new PagedResultDto<ExternalProductDto>(2, new List<ExternalProductDto>
+        {
+            new() { Barcode = "1111111111111", Name = "Pan lactal", Allergens = new() { "en:gluten" } },
+            new() { Barcode = "2222222222222", Name = "Arroz", Ingredients = "Arroz" }
+        }));
+
+        var incompatible = new EvaluacionAdvertenciaProductoDto
+        {
+            Estado = EstadoVerificacionAlergenos.Incompatible,
+            Coincidencias = new() { "gluten" },
+            GeneraAdvertencia = true
+        };
+        var seguro = EvaluacionSeguro();
+
+        _mockEvaluador
+            .EvaluarVariosAsync(Arg.Any<IReadOnlyList<(List<string>? Ingredientes, List<string>? Alergenos)>>())
+            .Returns(Task.FromResult(new List<EvaluacionAdvertenciaProductoDto> { incompatible, seguro }));
+
+        var result = await _appService.BuscarPorTextoAsync(Input("pan"));
+
+        result.Items[0].Advertencia.ShouldBeSameAs(incompatible);
+        result.Items[1].Advertencia.ShouldBeSameAs(seguro);
+
+        // Las preferencias se leen una sola vez para toda la página (no una por producto)
+        await _mockEvaluador.Received(1).EvaluarVariosAsync(
+            Arg.Is<IReadOnlyList<(List<string>? Ingredientes, List<string>? Alergenos)>>(l => l.Count == 2));
+    }
+
+    [Fact]
+    public async Task BuscarPorTexto_DatosAusentesSePasanComoListasVaciasSinInventarValores_RN2()
+    {
+        ClienteDevuelve(new PagedResultDto<ExternalProductDto>(1, new List<ExternalProductDto>
+        {
+            new() { Barcode = "1234567890123", Name = "Galletitas Genéricas", Ingredients = null, Allergens = null! }
+        }));
+
+        await _appService.BuscarPorTextoAsync(Input("galletitas"));
+
+        await _mockEvaluador.Received(1).EvaluarVariosAsync(
+            Arg.Is<IReadOnlyList<(List<string>? Ingredientes, List<string>? Alergenos)>>(l =>
+                l.Count == 1 &&
+                l[0].Ingredientes != null && l[0].Ingredientes!.Count == 0 &&
+                l[0].Alergenos != null && l[0].Alergenos!.Count == 0));
+    }
+
+    [Fact]
+    public async Task BuscarPorTexto_SinResultados_NoEvaluaAdvertencias()
+    {
+        ClienteDevuelve(new PagedResultDto<ExternalProductDto>(0, new List<ExternalProductDto>()));
+
+        await _appService.BuscarPorTextoAsync(Input("xyzxyzxyz"));
+
+        await _mockEvaluador.DidNotReceiveWithAnyArgs().EvaluarVariosAsync(default!);
+    }
+
+    [Fact]
+    public async Task BuscarPorTexto_CuandoFallaElProveedor_NoEvaluaAdvertenciasYElItemDeErrorNoLasTiene()
+    {
+        ClienteLanza(new TaskCanceledException("Timeout"));
+
+        var result = await _appService.BuscarPorTextoAsync(Input("leche"));
+
+        result.Items.ShouldHaveSingleItem().Advertencia.ShouldBeNull();
+        await _mockEvaluador.DidNotReceiveWithAnyArgs().EvaluarVariosAsync(default!);
+    }
+
+    [Fact]
+    public async Task BuscarPorTexto_SiFallaLaEvaluacion_LosProductosSiguenEncontradosYQuedanNoVerificables_NuncaSeguros()
+    {
+        ClienteDevuelve(new PagedResultDto<ExternalProductDto>(2, new List<ExternalProductDto>
+        {
+            new() { Barcode = "1111111111111", Name = "Pan lactal" },
+            new() { Barcode = "2222222222222", Name = "Arroz" }
+        }));
+
+        _mockEvaluador
+            .EvaluarVariosAsync(Arg.Any<IReadOnlyList<(List<string>? Ingredientes, List<string>? Alergenos)>>())
+            .ThrowsAsync(new InvalidOperationException("db caída"));
+
+        var result = await _appService.BuscarPorTextoAsync(Input("pan"));
+
+        result.TotalCount.ShouldBe(2);
+        result.Items.Count.ShouldBe(2);
+
+        foreach (var item in result.Items)
+        {
+            item.Estado.ShouldBe(EstadoBusquedaProducto.Encontrado);
+            item.MensajeError.ShouldBeNull();
+            item.Advertencia.ShouldNotBeNull();
+            item.Advertencia!.Estado.ShouldBe(EstadoVerificacionAlergenos.NoVerificable);
+            item.Advertencia.Estado.ShouldNotBe(EstadoVerificacionAlergenos.Seguro);
+            item.Advertencia.Leyenda.ShouldBe(AdvertenciaConsts.Leyenda);
+        }
     }
 }
