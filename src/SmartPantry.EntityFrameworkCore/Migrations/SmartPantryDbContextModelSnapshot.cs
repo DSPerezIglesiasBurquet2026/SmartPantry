@@ -286,6 +286,41 @@ namespace SmartPantry.Migrations
                     b.ToTable("AppItemsDespensa", (string)null);
                 });
 
+            modelBuilder.Entity("SmartPantry.Metricas.RegistroLlamadaExterna", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("CodigoHttp")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreationTime")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("CreationTime");
+
+                    b.Property<Guid?>("CreatorId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("CreatorId");
+
+                    b.Property<long>("DuracionMs")
+                        .HasColumnType("bigint");
+
+                    b.Property<bool>("EsExitosa")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("FechaUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("TipoOperacion")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FechaUtc");
+
+                    b.ToTable("AppRegistrosLlamadasExternas", (string)null);
+                });
+
             modelBuilder.Entity("SmartPantry.Preferencias.PreferenciaUsuario", b =>
                 {
                     b.Property<Guid>("Id")

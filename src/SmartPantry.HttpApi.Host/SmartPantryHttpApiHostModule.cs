@@ -44,7 +44,7 @@ using Volo.Abp.Security.Claims;
 using Volo.Abp.BackgroundWorkers; 
 using SmartPantry.Workers;
 using System.Threading.Tasks;
-
+using SmartPantry.Metricas;
 namespace SmartPantry;
 
 [DependsOn(
@@ -146,7 +146,10 @@ public class SmartPantryHttpApiHostModule : AbpModule
 
             // TryAddWithoutValidation evita el System.FormatException al configurar correos o versiones en User-Agent
             client.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "SmartPantryUTNFRCU - C# - Version 1.0 - contacto@smartpantry.utn.edu.ar");
-        });
+        })
+        .AddHttpMessageHandler<MetricsLoggingHttpMessageHandler>();
+
+        context.Services.AddHostedService<MetricsPersistenceBackgroundService>();
     }
 
     private void ConfigureStudio(IHostEnvironment hostingEnvironment)

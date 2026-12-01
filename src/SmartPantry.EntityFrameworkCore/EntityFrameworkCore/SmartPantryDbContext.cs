@@ -23,6 +23,7 @@ using Volo.Abp.SettingManagement.EntityFrameworkCore;
 using Volo.Abp.OpenIddict.EntityFrameworkCore;
 using SmartPantry.Despensa;
 using SmartPantry.Preferencias;
+using SmartPantry.Metricas;
 
 namespace SmartPantry.EntityFrameworkCore;
 
@@ -46,6 +47,8 @@ public class SmartPantryDbContext :
 
     // 👇 Semana 2 (RF-03 / RF-12): preferencias alimentarias por usuario
     public DbSet<PreferenciaUsuario> PreferenciasUsuario { get; set; }
+
+    public DbSet<RegistroLlamadaExterna> RegistrosLlamadasExternas { get; set; }
 
     #region Entities from the modules
 
@@ -193,6 +196,21 @@ public class SmartPantryDbContext :
 
             // Una única fila de preferencias por usuario
             b.HasIndex(x => x.UserId).IsUnique();
+        });
+
+        builder.Entity<RegistroLlamadaExterna>(b =>
+        {
+            b.ToTable(SmartPantryConsts.DbTablePrefix + "RegistrosLlamadasExternas", SmartPantryConsts.DbSchema);
+            b.ConfigureByConvention();
+
+            b.Property(x => x.TipoOperacion).IsRequired();
+            b.Property(x => x.DuracionMs).IsRequired();
+            b.Property(x => x.CodigoHttp).IsRequired();
+            b.Property(x => x.EsExitosa).IsRequired();
+            b.Property(x => x.FechaUtc).IsRequired();
+
+            // Índice requerido por el ticket para consultas de rango temporal
+            b.HasIndex(x => x.FechaUtc);
         });
     }
 }
