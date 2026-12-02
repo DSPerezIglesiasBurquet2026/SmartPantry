@@ -34,5 +34,16 @@ export const APP_ROUTES: Routes = [
     path: 'pantry',
     loadComponent: () => import('./pantry/pantry.component').then(c => c.PantryComponent),
     canActivate: [authGuard], // Solo authGuard, como pide el requerimiento
-  }
+  },
+  {
+    path: 'catalog',
+    loadComponent: () => import('./catalog/catalog.component').then(c => c.CatalogComponent),
+    canActivate: [authGuard],
+  },
+  {
+    path: 'preferences',
+    loadComponent: () =>
+      import('./preferences/preferences.component').then(c => c.PreferencesComponent),
+    canActivate: [authGuard],
+  },
 ];
