@@ -17,12 +17,19 @@ function configureRoutes(routes: RoutesService) {
       },
       // 👇 Agrega este bloque para tu nueva pantalla
       {
-        path: '/pantry', // Coincide con el path de app.routes.ts[cite: 9]
-        name: '::Menu:Pantry', // Clave de localización (luego la traduciremos)[cite: 9]
+        path: '/pantry', // Coincide con el path de app.routes.ts
+        name: '::Menu:Pantry', // Clave de localización (luego la traduciremos)
         iconClass: 'fas fa-box',
         order: 2,
         layout: eLayoutType.application,
-      }
+      },
+      {
+        path: '/catalog',
+        name: 'Catálogo de Alimentos',
+        iconClass: 'fa fa-search',
+        order: 3,
+        layout: eLayoutType.application,
+      },
     ]);
   };
 }
