@@ -270,6 +270,10 @@ namespace SmartPantry.Migrations
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("LastModifierId");
 
+                    b.Property<string>("Nota")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<Guid>("ProductoId")
                         .HasColumnType("uniqueidentifier");
 

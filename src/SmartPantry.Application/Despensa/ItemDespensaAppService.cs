@@ -56,7 +56,8 @@ public class ItemDespensaAppService : SmartPantryAppService, IItemDespensaAppSer
             Cantidad = x.item.Cantidad,
             Unidad = x.item.Unidad,
             FechaVencimiento = x.item.FechaVencimiento,
-            Consumido = x.item.Consumido
+            Consumido = x.item.Consumido,
+            Nota = x.item.Nota
         }).ToList();
 
         return new PagedResultDto<ItemDespensaDto>(totalCount, dtos);
@@ -66,11 +67,12 @@ public class ItemDespensaAppService : SmartPantryAppService, IItemDespensaAppSer
     {
         var item = await GetOwnedItemAsync(id);
 
-        // Las reglas de validación (cantidad no negativa, longitud de unidad, fecha válida)
-        // deben estar como atributos en UpdateItemDespensaDto.
+        // Las reglas de validación (cantidad no negativa, longitud de unidad, longitud de nota, fecha válida)
+        // deben estar como atributos en los DTOs.
         item.Cantidad = input.Cantidad;
         item.Unidad = input.Unidad;
         item.ActualizarFechaVencimiento(input.FechaVencimiento);
+        item.ActualizarNota(input.Nota);
 
         await _itemDespensaRepository.UpdateAsync(item);
     }
@@ -105,7 +107,8 @@ public class ItemDespensaAppService : SmartPantryAppService, IItemDespensaAppSer
             GuidGenerator.Create(),
             currentUserId,
             input.ProductoId,
-            input.FechaVencimiento
+            input.FechaVencimiento,
+            input.Nota
         );
 
         item.Cantidad = input.Cantidad;
@@ -121,7 +124,8 @@ public class ItemDespensaAppService : SmartPantryAppService, IItemDespensaAppSer
             Cantidad = item.Cantidad,
             Unidad = item.Unidad,
             FechaVencimiento = item.FechaVencimiento,
-            Consumido = item.Consumido
+            Consumido = item.Consumido,
+            Nota = item.Nota
         };
     }
 

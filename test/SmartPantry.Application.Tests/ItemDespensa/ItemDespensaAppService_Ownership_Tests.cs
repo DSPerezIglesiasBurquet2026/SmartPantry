@@ -211,4 +211,93 @@ public abstract class ItemDespensaAppService_Ownership_Tests<TStartupModule>
         modificado.Unidad.ShouldBe("kg");
         modificado.Consumido.ShouldBeTrue();
     }
+    [Fact]
+    public async Task Propietario_Puede_Crear_Actualizar_Y_Recuperar_Nota_Propia()
+    {
+        var productoId = await CrearProductoDePruebaAsync();
+        ItemDespensaDto creado;
+
+        using (ComoUsuario(UsuarioA))
+        {
+            creado = await _itemService.CreateAsync(new CreateItemDespensaDto
+            {
+                ProductoId = productoId,
+                Cantidad = 1,
+                Unidad = "unidades",
+                FechaVencimiento = DateTime.Today.AddDays(15),
+                Nota = "  Comprar solo si está en oferta  "
+            });
+        }
+
+        var recuperado = await BuscarItemComoAsync(UsuarioA, creado.Id);
+        recuperado.ShouldNotBeNull();
+        recuperado.Nota.ShouldBe("Comprar solo si está en oferta");
+
+        using (ComoUsuario(UsuarioA))
+        {
+            await _itemService.UpdateAsync(creado.Id, new UpdateItemDespensaDto
+            {
+                Cantidad = 1,
+                Unidad = "unidades",
+                FechaVencimiento = DateTime.Today.AddDays(15),
+                Nota = "Revisar fecha antes de abrir"
+            });
+        }
+
+        var actualizado = await BuscarItemComoAsync(UsuarioA, creado.Id);
+        actualizado.ShouldNotBeNull();
+        actualizado.Nota.ShouldBe("Revisar fecha antes de abrir");
+    }
+
+    [Fact]
+    public async Task Otro_Usuario_No_Puede_Ver_Ni_Modificar_Nota_Ajena()
+    {
+        var productoId = await CrearProductoDePruebaAsync();
+        ItemDespensaDto itemDeA;
+
+        using (ComoUsuario(UsuarioA))
+        {
+            itemDeA = await _itemService.CreateAsync(new CreateItemDespensaDto
+            {
+                ProductoId = productoId,
+                Cantidad = 3,
+                Unidad = "unidades",
+                FechaVencimiento = DateTime.Today.AddDays(20),
+                Nota = "Nota privada de A"
+            });
+        }
+
+        // No aparece en el listado de B
+        (await BuscarItemComoAsync(UsuarioB, itemDeA.Id)).ShouldBeNull();
+
+        // Intento de modificar desde B -> 404 (EntityNotFoundException)
+        using (ComoUsuario(UsuarioB))
+        {
+            var ex = await Should.ThrowAsync<EntityNotFoundException>(async () =>
+                await _itemService.UpdateAsync(itemDeA.Id, new UpdateItemDespensaDto
+                {
+                    Cantidad = 3,
+                    Unidad = "unidades",
+                    FechaVencimiento = DateTime.Today.AddDays(20),
+                    Nota = "Intento de sobrescritura por B"
+                }));
+
+            ex.EntityType.ShouldBe(typeof(ItemDespensa));
+        }
+
+        // La nota original de A permanece intacta
+        var original = await BuscarItemComoAsync(UsuarioA, itemDeA.Id);
+        original.ShouldNotBeNull();
+        original.Nota.ShouldBe("Nota privada de A");
+    }
+
+    [Fact]
+    public async Task Acceso_Anonimo_Sin_Usuario_Es_Rechazado()
+    {
+        using (_principalAccessor.Change(new ClaimsPrincipal(new ClaimsIdentity())))
+        {
+            await Should.ThrowAsync<InvalidOperationException>(async () =>
+                await _itemService.GetListAsync(new PagedAndSortedResultRequestDto()));
+        }
+    }
 }
