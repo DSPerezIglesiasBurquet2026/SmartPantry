@@ -15,10 +15,9 @@ function configureRoutes(routes: RoutesService) {
         order: 1,
         layout: eLayoutType.application,
       },
-      // 👇 Agrega este bloque para tu nueva pantalla
       {
-        path: '/pantry', // Coincide con el path de app.routes.ts
-        name: '::Menu:Pantry', // Clave de localización (luego la traduciremos)
+        path: '/pantry',
+        name: '::Menu:Pantry',
         iconClass: 'fas fa-box',
         order: 2,
         layout: eLayoutType.application,
@@ -28,6 +27,13 @@ function configureRoutes(routes: RoutesService) {
         name: 'Catálogo de Alimentos',
         iconClass: 'fa fa-search',
         order: 3,
+        layout: eLayoutType.application,
+      },
+      {
+        path: '/preferences',
+        name: '::Menu:Preferences',
+        iconClass: 'fa fa-sliders-h',
+        order: 4,
         layout: eLayoutType.application,
       },
     ]);

@@ -40,4 +40,10 @@ export const APP_ROUTES: Routes = [
     loadComponent: () => import('./catalog/catalog.component').then(c => c.CatalogComponent),
     canActivate: [authGuard],
   },
+  {
+    path: 'preferences',
+    loadComponent: () =>
+      import('./preferences/preferences.component').then(c => c.PreferencesComponent),
+    canActivate: [authGuard],
+  },
 ];

@@ -1,0 +1,79 @@
+.product-thumb-wrapper {
+  height: 160px;
+  overflow: hidden;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.product-thumb {
+  max-height: 150px;
+  max-width: 100%;
+  object-fit: contain;
+}
+
+.detail-image-box {
+  min-height: 220px;
+}
+
+.detail-image {
+  max-height: 260px;
+  object-fit: contain;
+}
+
+.catalog-modal-backdrop {
+  background-color: rgba(0, 0, 0, 0.55);
+}
+
+.nutriscore-a {
+  background-color: #038141;
+  color: #ffffff;
+}
+
+.nutriscore-b {
+  background-color: #85bb2f;
+  color: #ffffff;
+}
+
+.nutriscore-c {
+  background-color: #fecb02;
+  color: #212529;
+}
+
+.nutriscore-d {
+  background-color: #ee8100;
+  color: #ffffff;
+}
+
+.nutriscore-e {
+  background-color: #e63e11;
+  color: #ffffff;
+}
+
+.nutriscore-unknown {
+  background-color: #6c757d;
+  color: #ffffff;
+}
+
+.nova-1 {
+  background-color: #2e7d32;
+  color: #ffffff;
+}
+
+.nova-2 {
+  background-color: #f9a825;
+  color: #212529;
+}
+
+.nova-3 {
+  background-color: #ef6c00;
+  color: #ffffff;
+}
+
+.nova-4 {
+  background-color: #c62828;
+  color: #ffffff;
+}
+
+.nova-unknown {
+  background-color: #6c757d;
+  color: #ffffff;
+}

@@ -70,6 +70,24 @@
     "Pantry:ItemAddedSuccess": "Ítem agregado exitosamente a la despensa.",
     "Pantry:ItemAddedError": "Ocurrió un error al agregar el ítem a la despensa.",
     "Producto:LimiteSolicitudes": "Se alcanzó el límite de solicitudes al catálogo de productos. Intentá de nuevo en unos minutos.",
-    "Producto:ServicioNoDisponible": "El catálogo de productos no está disponible en este momento. Intentá más tarde."
+    "Producto:ServicioNoDisponible": "El catálogo de productos no está disponible en este momento. Intentá más tarde.",
+    "Menu:Preferences": "Mis Preferencias",
+    "Preferences:Title": "Configuración de Preferencias Alimentarias",
+    "Preferences:Subtitle": "Seleccioná los alérgenos e ingredientes que querés vigilar al consultar o guardar productos.",
+    "Preferences:Allergens": "Alérgenos Comunes Vigilados",
+    "Preferences:AllergensHelp": "Hacé clic en los alérgenos habituales para marcarlos o desmarcarlos.",
+    "Preferences:CustomIngredients": "Ingredientes Adicionales a Vigilar",
+    "Preferences:CustomIngredientsPlaceholder": "Ej: aceite de palma, jarabe de maíz, azúcar...",
+    "Preferences:AddIngredient": "+ Agregar",
+    "Preferences:NoCustomIngredients": "Todavía no agregaste ingredientes personalizados.",
+    "Preferences:ShowAlerts": "Mostrar alertas de incompatibilidad en pantalla",
+    "Preferences:MedicalDisclaimer": "Aviso importante: La configuración de alérgenos e ingredientes vigilados es una herramienta informativa de ayuda y no constituye diagnóstico ni indicación médica.",
+    "Preferences:Save": "Guardar Preferencias",
+    "Preferences:Saving": "Guardando...",
+    "Preferences:SavedSuccess": "Preferencias guardadas exitosamente",
+    "Preferences:LoadError": "Ocurrió un error al cargar tus preferencias alimentarias.",
+    "Preferences:SaveError": "No se pudieron guardar los cambios. Tus datos siguen en pantalla para que puedas reintentar.",
+    "Preferences:Retry": "Reintentar",
+    "Preferences:Loading": "Cargando preferencias..."
   }
 }
