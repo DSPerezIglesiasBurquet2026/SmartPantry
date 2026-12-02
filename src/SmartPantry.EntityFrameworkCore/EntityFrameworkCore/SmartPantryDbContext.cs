@@ -134,6 +134,7 @@ public class SmartPantryDbContext :
         // ... (código de builder.Entity<Producto>)
 
         // 👇 Mapeo para el TP-08: ItemDespensa y Advertencias
+        
         builder.Entity<ItemDespensa>(b =>
         {
             b.ToTable(SmartPantryConsts.DbTablePrefix + "ItemsDespensa", SmartPantryConsts.DbSchema);
@@ -142,6 +143,7 @@ public class SmartPantryDbContext :
             b.Property(x => x.PropietarioId).IsRequired();
             b.Property(x => x.ProductoId).IsRequired();
             b.Property(x => x.Consumido).IsRequired();
+            b.Property(x => x.Nota).HasMaxLength(ItemDespensa.MaxNotaLength);
 
             // Relación con Producto para mantener integridad referencial
             b.HasOne<Producto>().WithMany().HasForeignKey(x => x.ProductoId).IsRequired();

@@ -14,4 +14,5 @@ public class ItemDespensaDto : AuditedEntityDto<Guid>
     public string Unidad { get; set; }
     public DateTime? FechaVencimiento { get; set; }
     public bool Consumido { get; set; }
+    public string? Nota { get; set; }
 }
