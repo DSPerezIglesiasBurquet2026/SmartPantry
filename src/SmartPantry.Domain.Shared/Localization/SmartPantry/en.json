@@ -80,4 +80,6 @@
     "Producto:LimiteSolicitudes": "The product catalog request limit was reached. Please try again in a few minutes.",
     "Producto:ServicioNoDisponible": "The product catalog is currently unavailable. Please try again later.",
     "Menu:Preferences": "My Preferences",
-    "Preferences:Title": "Dietary Preferences Settings
+    "Preferences:Title": "Dietary Preferences Settings"
+  }
+}
