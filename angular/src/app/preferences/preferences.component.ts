@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { LocalizationPipe } from '@abp/ng.core';
@@ -38,64 +38,68 @@ export class PreferencesComponent implements OnInit {
     nuevoIngrediente: [''],
   });
 
-  alergenosSeleccionados: string[] = [];
-  ingredientesPersonalizados: string[] = [];
+  alergenosSeleccionados = signal<string[]>([]);
+  ingredientesPersonalizados = signal<string[]>([]);
 
-  loading = false;
-  saving = false;
-  loadError = false;
-  saveSuccess = false;
-  saveError = false;
+  loading = signal(false);
+  saving = signal(false);
+  loadError = signal(false);
+  saveSuccess = signal(false);
+  saveError = signal(false);
 
   ngOnInit(): void {
     this.cargarPreferencias();
   }
 
   cargarPreferencias(): void {
-    this.loading = true;
-    this.loadError = false;
+    this.loading.set(true);
+    this.loadError.set(false);
 
     this.preferenciaService
       .getMiPreferencia()
-      .pipe(finalize(() => (this.loading = false)))
+      .pipe(finalize(() => this.loading.set(false)))
       .subscribe({
         next: data => {
-          this.alergenosSeleccionados = [...(data.alergenosVigilados ?? [])];
-          this.ingredientesPersonalizados = [...(data.ingredientesVigilados ?? [])];
+          this.alergenosSeleccionados.set([...(data?.alergenosVigilados ?? [])]);
+          this.ingredientesPersonalizados.set([...(data?.ingredientesVigilados ?? [])]);
           this.form.patchValue({
-            mostrarAlertas: data.mostrarAlertas ?? true,
+            mostrarAlertas: data?.mostrarAlertas ?? true,
           });
         },
         error: () => {
-          this.loadError = true;
+          this.loadError.set(true);
         },
       });
   }
 
   isAlergenoSeleccionado(alergeno: string): boolean {
-    return this.alergenosSeleccionados.some(
+    return this.alergenosSeleccionados().some(
       item => item.toLowerCase() === alergeno.toLowerCase()
     );
   }
 
   toggleAlergeno(alergeno: string): void {
-    this.saveSuccess = false;
-    this.saveError = false;
+    this.saveSuccess.set(false);
+    this.saveError.set(false);
 
-    const index = this.alergenosSeleccionados.findIndex(
-      item => item.toLowerCase() === alergeno.toLowerCase()
-    );
+    this.alergenosSeleccionados.update(actuales => {
+      const index = actuales.findIndex(
+        item => item.toLowerCase() === alergeno.toLowerCase()
+      );
 
-    if (index >= 0) {
-      this.alergenosSeleccionados.splice(index, 1);
-    } else if (this.alergenosSeleccionados.length < this.maxItems) {
-      this.alergenosSeleccionados.push(alergeno);
-    }
+      if (index >= 0) {
+        return actuales.filter((_, i) => i !== index);
+      }
+      if (actuales.length < this.maxItems) {
+        return [...actuales, alergeno];
+      }
+      return actuales;
+    });
   }
 
   agregarIngrediente(): void {
-    this.saveSuccess = false;
-    this.saveError = false;
+    this.saveSuccess.set(false);
+    this.saveError.set(false);
 
     const control = this.form.get('nuevoIngrediente');
     const valor = (control?.value ?? '').trim();
@@ -104,58 +108,63 @@ export class PreferencesComponent implements OnInit {
       return;
     }
 
-    if (this.ingredientesPersonalizados.length >= this.maxItems) {
+    const actuales = this.ingredientesPersonalizados();
+    if (actuales.length >= this.maxItems) {
       return;
     }
 
-    const yaExiste = this.ingredientesPersonalizados.some(
+    const yaExiste = actuales.some(
       item => item.toLowerCase() === valor.toLowerCase()
     );
 
     if (!yaExiste) {
-      this.ingredientesPersonalizados.push(valor);
+      this.ingredientesPersonalizados.set([...actuales, valor]);
     }
 
     control?.setValue('');
   }
 
   eliminarIngrediente(index: number): void {
-    this.saveSuccess = false;
-    this.saveError = false;
-    this.ingredientesPersonalizados.splice(index, 1);
+    this.saveSuccess.set(false);
+    this.saveError.set(false);
+    this.ingredientesPersonalizados.update(actuales =>
+      actuales.filter((_, i) => i !== index)
+    );
   }
 
   guardarPreferencias(): void {
-    if (this.saving) {
+    if (this.saving()) {
       return;
     }
 
-    this.saving = true;
-    this.saveSuccess = false;
-    this.saveError = false;
+    this.saving.set(true);
+    this.saveSuccess.set(false);
+    this.saveError.set(false);
 
     const payload: UpdatePreferenciaUsuarioDto = {
-      alergenosVigilados: [...this.alergenosSeleccionados],
-      ingredientesVigilados: [...this.ingredientesPersonalizados],
+      alergenosVigilados: [...this.alergenosSeleccionados()],
+      ingredientesVigilados: [...this.ingredientesPersonalizados()],
       mostrarAlertas: Boolean(this.form.get('mostrarAlertas')?.value),
     };
 
     this.preferenciaService
       .updateMiPreferencia(payload)
-      .pipe(finalize(() => (this.saving = false)))
+      .pipe(finalize(() => this.saving.set(false)))
       .subscribe({
         next: data => {
-          this.alergenosSeleccionados = [...(data.alergenosVigilados ?? payload.alergenosVigilados)];
-          this.ingredientesPersonalizados = [
-            ...(data.ingredientesVigilados ?? payload.ingredientesVigilados),
-          ];
+          this.alergenosSeleccionados.set([
+            ...(data?.alergenosVigilados ?? payload.alergenosVigilados ?? []),
+          ]);
+          this.ingredientesPersonalizados.set([
+            ...(data?.ingredientesVigilados ?? payload.ingredientesVigilados ?? []),
+          ]);
           this.form.patchValue({
-            mostrarAlertas: data.mostrarAlertas ?? payload.mostrarAlertas,
+            mostrarAlertas: data?.mostrarAlertas ?? payload.mostrarAlertas,
           });
-          this.saveSuccess = true;
+          this.saveSuccess.set(true);
         },
         error: () => {
-          this.saveError = true;
+          this.saveError.set(true);
         },
       });
   }

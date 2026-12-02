@@ -15,14 +15,14 @@
         </div>
       </div>
 
-      @if (loading) {
+      @if (loading()) {
       <div class="card">
         <div class="card-body text-center py-5">
           <div class="spinner-border text-primary mb-2" role="status"></div>
           <p class="text-muted mb-0">{{ '::Preferences:Loading' | abpLocalization }}</p>
         </div>
       </div>
-      } @else if (loadError) {
+      } @else if (loadError()) {
       <div class="alert alert-danger d-flex justify-content-between align-items-center" role="alert">
         <span>{{ '::Preferences:LoadError' | abpLocalization }}</span>
         <button type="button" class="btn btn-sm btn-outline-danger" (click)="cargarPreferencias()">
@@ -31,14 +31,14 @@
       </div>
       } @else {
       <form [formGroup]="form" (ngSubmit)="guardarPreferencias()">
-        @if (saveSuccess) {
+        @if (saveSuccess()) {
         <div class="alert alert-success" role="alert" data-testid="save-success">
           <i class="fas fa-check-circle me-2"></i>
           {{ '::Preferences:SavedSuccess' | abpLocalization }}
         </div>
         }
 
-        @if (saveError) {
+        @if (saveError()) {
         <div class="alert alert-danger" role="alert" data-testid="save-error">
           <i class="fas fa-times-circle me-2"></i>
           {{ '::Preferences:SaveError' | abpLocalization }}
@@ -91,13 +91,13 @@
               </button>
             </div>
 
-            @if (ingredientesPersonalizados.length === 0) {
+            @if (ingredientesPersonalizados().length === 0) {
             <p class="text-muted small mb-0">
               {{ '::Preferences:NoCustomIngredients' | abpLocalization }}
             </p>
             } @else {
             <div class="d-flex flex-wrap gap-2" data-testid="custom-ingredients-list">
-              @for (ingrediente of ingredientesPersonalizados; track ingrediente; let i = $index) {
+              @for (ingrediente of ingredientesPersonalizados(); track ingrediente; let i = $index) {
               <span class="badge rounded-pill text-bg-secondary d-inline-flex align-items-center gap-2 px-3 py-2 fs-6 fw-normal">
                 <span>{{ ingrediente }}</span>
                 <button type="button"
@@ -130,9 +130,9 @@
         <div class="d-flex justify-content-end">
           <button type="submit"
                   class="btn btn-primary px-4"
-                  [disabled]="saving"
+                  [disabled]="saving()"
                   data-testid="save-preferences-btn">
-            @if (saving) {
+            @if (saving()) {
             <span class="spinner-border spinner-border-sm me-2" role="status"></span>
             {{ '::Preferences:Saving' | abpLocalization }}
             } @else {
