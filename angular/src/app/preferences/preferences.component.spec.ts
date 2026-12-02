@@ -62,8 +62,8 @@ describe('PreferencesComponent', () => {
 
   it('debe cargar las preferencias iniciales del servicio y reflejarlas en pantalla', () => {
     expect(mockPreferenciaService.getMiPreferencia).toHaveBeenCalledTimes(1);
-    expect(component.alergenosSeleccionados).toEqual(['Gluten', 'Maní']);
-    expect(component.ingredientesPersonalizados).toEqual(['aceite de palma']);
+    expect(component.alergenosSeleccionados()).toEqual(['Gluten', 'Maní']);
+    expect(component.ingredientesPersonalizados()).toEqual(['aceite de palma']);
     expect(component.form.get('mostrarAlertas')?.value).toBe(true);
 
     const chipsList = fixture.debugElement.query(By.css('[data-testid="custom-ingredients-list"]'));
@@ -84,7 +84,7 @@ describe('PreferencesComponent', () => {
     addBtn.nativeElement.click();
     fixture.detectChanges();
 
-    expect(component.ingredientesPersonalizados).toContain('jarabe de maíz');
+    expect(component.ingredientesPersonalizados()).toContain('jarabe de maíz');
     expect(component.form.get('nuevoIngrediente')?.value).toBe('');
 
     const chipsList = fixture.debugElement.query(By.css('[data-testid="custom-ingredients-list"]'));
@@ -96,7 +96,7 @@ describe('PreferencesComponent', () => {
     removeBtn.nativeElement.click();
     fixture.detectChanges();
 
-    expect(component.ingredientesPersonalizados).toEqual([]);
+    expect(component.ingredientesPersonalizados()).toEqual([]);
   });
 
   it('debe invocar updateMiPreferencia con el payload correspondiente al guardar', () => {
@@ -127,7 +127,7 @@ describe('PreferencesComponent', () => {
     component.guardarPreferencias();
     fixture.detectChanges();
 
-    expect(component.alergenosSeleccionados).toContain('Leche');
+    expect(component.alergenosSeleccionados()).toContain('Leche');
     const errorAlert = fixture.debugElement.query(By.css('[data-testid="save-error"]'));
     expect(errorAlert).not.toBeNull();
   });
