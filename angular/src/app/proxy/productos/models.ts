@@ -1,8 +1,12 @@
-import type { EntityDto } from '@abp/ng.core';
+import type { EntityDto, PagedResultRequestDto } from '@abp/ng.core';
 import type { EstadoBusquedaProducto } from './estado-busqueda-producto.enum';
 
 export interface BuscarProductoPorCodigoInputDto {
   barcode: string;
+}
+
+export interface BuscarProductoPorTextoInputDto extends PagedResultRequestDto {
+  texto: string;
 }
 
 export interface CreateProductoDto {
@@ -36,4 +40,5 @@ export interface ResultadoBusquedaProductoDto {
   estado?: EstadoBusquedaProducto;
   encontrado?: boolean;
   mensajeError?: string | null;
+  advertencia?: any;
 }
