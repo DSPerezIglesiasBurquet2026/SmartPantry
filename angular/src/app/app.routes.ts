@@ -29,7 +29,7 @@ export const APP_ROUTES: Routes = [
     loadComponent: () => import('./author/author.component').then(c => c.AuthorComponent),
     canActivate: [authGuard, permissionGuard],
   },
-  // 👇 Ruta de Mi Despensa agregada
+  //  Ruta de Mi Despensa agregada
   {
     path: 'pantry',
     loadComponent: () => import('./pantry/pantry.component').then(c => c.PantryComponent),
