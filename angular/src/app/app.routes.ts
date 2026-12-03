@@ -1,5 +1,6 @@
 import { authGuard, permissionGuard } from '@abp/ng.core';
 import { Routes } from '@angular/router';
+import { adminGuard } from './admin-metrics/admin.guard';
 
 export const APP_ROUTES: Routes = [
   {
@@ -29,7 +30,7 @@ export const APP_ROUTES: Routes = [
     loadComponent: () => import('./author/author.component').then(c => c.AuthorComponent),
     canActivate: [authGuard, permissionGuard],
   },
-  // 👇 Ruta de Mi Despensa agregada
+  //  Ruta de Mi Despensa agregada
   {
     path: 'pantry',
     loadComponent: () => import('./pantry/pantry.component').then(c => c.PantryComponent),
@@ -45,5 +46,11 @@ export const APP_ROUTES: Routes = [
     loadComponent: () =>
       import('./preferences/preferences.component').then(c => c.PreferencesComponent),
     canActivate: [authGuard],
+  },
+  {
+    path: 'admin/metrics',
+    loadComponent: () =>
+      import('./admin-metrics/admin-metrics.component').then(c => c.AdminMetricsComponent),
+    canActivate: [authGuard, adminGuard],
   },
 ];
