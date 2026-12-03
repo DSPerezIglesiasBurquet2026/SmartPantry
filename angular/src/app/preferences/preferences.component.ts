@@ -16,6 +16,7 @@ export const ALERGENOS_COMUNES: string[] = [
   'Crustáceos',
   'Mostaza',
   'Sésamo',
+  'Leche de mi palo'
 ];
 
 @Component({

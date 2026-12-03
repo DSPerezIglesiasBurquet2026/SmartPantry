@@ -398,9 +398,13 @@
                 id="pantryCantidad"
                 type="number"
                 step="any"
+                min="0.01"
                 class="form-control"
                 formControlName="cantidad"
               />
+              <div *ngIf="pantryForm.get('cantidad')?.hasError('min')" class="text-danger small mt-1">
+                La cantidad debe ser mayor a cero.
+              </div>
             </div>
             <div class="col-12 col-sm-4">
               <label for="pantryUnidad" class="form-label">Unidad</label>
@@ -411,6 +415,9 @@
                 placeholder="Ej: unidades, kg, ml"
                 formControlName="unidad"
               />
+              <div *ngIf="pantryForm.get('unidad')?.hasError('maxlength')" class="text-danger small mt-1">
+                La unidad no puede superar los 50 caracteres.
+              </div>
             </div>
             <div class="col-12 col-sm-4">
               <label for="pantryVencimiento" class="form-label">Vencimiento</label>
@@ -420,11 +427,15 @@
                 class="form-control"
                 formControlName="fechaVencimiento"
               />
+              <div *ngIf="pantryForm.get('fechaVencimiento')?.hasError('invalidDate')" class="text-danger small mt-1">
+                Ingresá una fecha válida.
+              </div>
             </div>
             <div class="col-12 d-flex justify-content-end gap-2">
               <button
                 type="button"
                 class="btn btn-outline-secondary btn-sm"
+                [disabled]="isAddingToPantry"
                 (click)="cancelAddToPantry()"
               >
                 Cancelar
@@ -432,7 +443,7 @@
               <button
                 type="submit"
                 class="btn btn-success btn-sm"
-                [disabled]="isAddingToPantry"
+                [disabled]="pantryForm.invalid || isAddingToPantry"
                 data-testid="confirm-add-pantry"
               >
                 Confirmar alta
