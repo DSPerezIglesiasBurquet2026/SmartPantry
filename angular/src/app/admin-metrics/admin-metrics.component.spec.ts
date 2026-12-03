@@ -80,7 +80,7 @@ describe('AdminMetricsComponent', () => {
     expect(kpiSuccess.nativeElement.className).toContain('text-success');
     expect(kpiErrors.nativeElement.textContent).toContain('5');
     expect(kpiLatency.nativeElement.textContent).toContain('245');
-    expect(component.llamadasRateLimitYServidor).toBe(3);
+    expect(component.llamadasRateLimitYServidor()).toBe(3);
 
     const httpTable = fixture.debugElement.query(By.css('[data-testid="http-codes-table"]'));
     const opsTable = fixture.debugElement.query(By.css('[data-testid="operations-table"]'));
