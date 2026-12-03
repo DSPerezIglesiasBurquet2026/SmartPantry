@@ -318,7 +318,87 @@ describe('PantryComponent', () => {
       productoId: 'prod-2',
       cantidad: 4,
       unidad: 'cajas',
-      fechaVencimiento: '2026-11-30'
+      fechaVencimiento: '2026-11-30',
+      nota: null
     });
+  });
+
+  // --- Notas Privadas y Badges de Vencimiento (RF-13, RF-14, HU-04) ---
+
+  it('debe renderizar badge bg-danger cuando el ítem está vencido', () => {
+    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().substring(0, 10);
+
+    stream$.next({
+      items: [buildItem({ id: '10', fechaVencimiento: `${yesterday}T00:00:00Z` })],
+      totalCount: 1
+    });
+    fixture.detectChanges();
+
+    const badge = fixture.nativeElement.querySelector('[data-expiration-status="expired"]');
+    expect(badge).toBeTruthy();
+    expect(badge.classList.contains('badge')).toBe(true);
+    expect(badge.classList.contains('bg-danger')).toBe(true);
+  });
+
+  it('debe renderizar badge bg-warning cuando el ítem vence en 2 días', () => {
+    const inTwoDays = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString().substring(0, 10);
+
+    stream$.next({
+      items: [buildItem({ id: '11', fechaVencimiento: `${inTwoDays}T00:00:00Z` })],
+      totalCount: 1
+    });
+    fixture.detectChanges();
+
+    const badge = fixture.nativeElement.querySelector('[data-expiration-status="expiringSoon"]');
+    expect(badge).toBeTruthy();
+    expect(badge.classList.contains('badge')).toBe(true);
+    expect(badge.classList.contains('bg-warning')).toBe(true);
+  });
+
+  it('debe enviar el texto de la nota a itemDespensaService.update al guardar la edición', () => {
+    mockItemDespensaService.update.mockReturnValue(of(undefined));
+    component.edit(buildItem({ id: '1', cantidad: 2, unidad: 'kg', nota: 'Nota inicial' }));
+    component.form.patchValue({ nota: 'Usar para el almuerzo del domingo' });
+
+    component.save();
+
+    expect(mockItemDespensaService.update).toHaveBeenCalledWith(
+      '1',
+      expect.objectContaining({ nota: 'Usar para el almuerzo del domingo' })
+    );
+  });
+
+  it('debe invalidar el formulario si la nota supera los 500 caracteres', () => {
+    const longNote = 'a'.repeat(501);
+    component.edit(buildItem({ id: '1' }));
+    component.form.patchValue({ nota: longNote });
+
+    expect(component.form.invalid).toBe(true);
+    expect(component.form.get('nota')?.hasError('maxlength')).toBe(true);
+
+    component.save();
+    expect(mockItemDespensaService.update).not.toHaveBeenCalled();
+  });
+
+  it('debe filtrar correctamente ítems próximos a vencer o vencidos', () => {
+    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().substring(0, 10);
+    const inTenDays = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString().substring(0, 10);
+
+    stream$.next({
+      items: [
+        buildItem({ id: '1', productoNombre: 'Leche', fechaVencimiento: `${yesterday}T00:00:00Z` }),
+        buildItem({ id: '2', productoNombre: 'Arroz', fechaVencimiento: `${inTenDays}T00:00:00Z` })
+      ],
+      totalCount: 2
+    });
+    fixture.detectChanges();
+
+    expect(component.filteredItems.length).toBe(2);
+
+    component.setFilter('expiringOrExpired');
+    fixture.detectChanges();
+
+    expect(component.filteredItems.length).toBe(1);
+    expect(component.filteredItems[0].productoNombre).toBe('Leche');
   });
 });

@@ -14,9 +14,19 @@ import { NgbPagination } from '@ng-bootstrap/ng-bootstrap';
 import { Subscription } from 'rxjs';
 
 import { ItemDespensaService } from '../proxy/despensa/item-despensa.service';
-import { CreateItemDespensaDto, ItemDespensaDto } from '../proxy/despensa/models';
+import { CreateItemDespensaDto, ItemDespensaDto, UpdateItemDespensaDto } from '../proxy/despensa/models';
 import { ProductoService } from '../proxy/productos/producto.service';
 import { ProductoDto } from '../proxy/productos/models';
+
+export type PantryFilterType = 'all' | 'expiringOrExpired' | 'unconsumed';
+export type ExpirationStatus = 'none' | 'expired' | 'expiringSoon' | 'valid';
+
+export interface ExpirationBadgeInfo {
+  status: ExpirationStatus;
+  badgeClass: string;
+  iconClass: string;
+  labelKey: string;
+}
 
 // Validador de fecha: el campo puede estar vacío, pero si tiene valor debe ser una fecha real y parseable.
 function validDate(control: AbstractControl): ValidationErrors | null {
@@ -51,8 +61,11 @@ function validDate(control: AbstractControl): ValidationErrors | null {
   styleUrls: ['./pantry.component.scss']
 })
 export class PantryComponent implements OnInit, OnDestroy {
-  // Estado del listado
+  readonly maxNoteLength = 500;
+
+  // Estado del listado y filtro rápido
   items: ItemDespensaDto[] = [];
+  activeFilter: PantryFilterType = 'all';
   totalCount = 0;
   isLoading = true;
   hasError = false;
@@ -66,11 +79,17 @@ export class PantryComponent implements OnInit, OnDestroy {
   createForm!: FormGroup;
   createErrorMessage = false;
 
-  // Estado de la edición
+  // Estado de la edición completa
   isModalOpen = false;
   isSaving = false;
   form!: FormGroup;
   selectedItemId?: string | null = null;
+
+  // Estado del modal rápido de notas (RF-14)
+  isQuickNoteModalOpen = false;
+  isSavingQuickNote = false;
+  quickNoteForm!: FormGroup;
+  quickNoteItem: ItemDespensaDto | null = null;
 
   // Mensajes de confirmación tras guardar (se ocultan solos a los 3 segundos)
   createSuccessMessage = false;
@@ -92,6 +111,7 @@ export class PantryComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.buildForm();
     this.buildCreateForm();
+    this.buildQuickNoteForm();
     this.loadProductos();
     this.loadItems();
   }
@@ -102,13 +122,37 @@ export class PantryComponent implements OnInit, OnDestroy {
     clearTimeout(this.createSuccessTimeout);
   }
 
+  // Lista filtrada según el filtro rápido seleccionado
+  get filteredItems(): ItemDespensaDto[] {
+    if (this.activeFilter === 'unconsumed') {
+      return this.items.filter((item) => !item.consumido);
+    }
+
+    if (this.activeFilter === 'expiringOrExpired') {
+      return this.items.filter((item) => {
+        if (item.consumido) {
+          return false;
+        }
+        const status = this.getExpirationInfo(item).status;
+        return status === 'expired' || status === 'expiringSoon';
+      });
+    }
+
+    return this.items;
+  }
+
+  setFilter(filter: PantryFilterType): void {
+    this.activeFilter = filter;
+  }
+
   // Formulario reactivo para alta de ítem (RF-10)
   buildCreateForm(): void {
     this.createForm = this.fb.group({
       productoId: [null, [Validators.required]],
       cantidad: [null, [Validators.min(0)]],
       unidad: [null, [Validators.maxLength(50)]],
-      fechaVencimiento: [null, [validDate]]
+      fechaVencimiento: [null, [validDate]],
+      nota: [null, [Validators.maxLength(this.maxNoteLength)]]
     });
   }
 
@@ -117,8 +161,88 @@ export class PantryComponent implements OnInit, OnDestroy {
     this.form = this.fb.group({
       cantidad: [null, [Validators.min(0)]],
       unidad: [null, [Validators.maxLength(50)]],
-      fechaVencimiento: [null, [validDate]]
+      fechaVencimiento: [null, [validDate]],
+      nota: [null, [Validators.maxLength(this.maxNoteLength)]]
     });
+  }
+
+  // Formulario reactivo para modal rápido de nota (RF-14)
+  buildQuickNoteForm(): void {
+    this.quickNoteForm = this.fb.group({
+      nota: [null, [Validators.maxLength(this.maxNoteLength)]]
+    });
+  }
+
+  getRemainingNoteChars(formGroup: FormGroup): number {
+    const value: string = formGroup.get('nota')?.value ?? '';
+    return this.maxNoteLength - value.length;
+  }
+
+  // Clasificación de estado de vencimiento en UTC (RF-13, HU-04, RF-09)
+  getExpirationInfo(item: ItemDespensaDto): ExpirationBadgeInfo {
+    if (!item.fechaVencimiento) {
+      return {
+        status: 'none',
+        badgeClass: '',
+        iconClass: '',
+        labelKey: '::Pantry:NoData'
+      };
+    }
+
+    const expUtc = this.parseDateToUtcMidnight(item.fechaVencimiento);
+    if (expUtc === null) {
+      return {
+        status: 'none',
+        badgeClass: '',
+        iconClass: '',
+        labelKey: '::Pantry:NoData'
+      };
+    }
+
+    const now = new Date();
+    const todayUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+    const msPerDay = 24 * 60 * 60 * 1000;
+    const diffDays = Math.floor((expUtc - todayUtc) / msPerDay);
+
+    const attenuatedClass = item.consumido ? ' opacity-50' : '';
+
+    if (diffDays < 0) {
+      return {
+        status: 'expired',
+        badgeClass: `badge bg-danger${attenuatedClass}`,
+        iconClass: 'fa fa-exclamation-circle',
+        labelKey: '::Pantry:StatusExpired'
+      };
+    }
+
+    if (diffDays <= 3) {
+      return {
+        status: 'expiringSoon',
+        badgeClass: `badge bg-warning text-dark${attenuatedClass}`,
+        iconClass: 'fa fa-clock',
+        labelKey: '::Pantry:StatusExpiringSoon'
+      };
+    }
+
+    return {
+      status: 'valid',
+      badgeClass: `badge bg-success-subtle text-success border border-success-subtle${attenuatedClass}`,
+      iconClass: 'fa fa-check-circle',
+      labelKey: '::Pantry:StatusValid'
+    };
+  }
+
+  private parseDateToUtcMidnight(value: string): number | null {
+    const datePart = String(value).substring(0, 10);
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(datePart);
+    if (match) {
+      return Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+    }
+    const parsed = new Date(value);
+    if (isNaN(parsed.getTime())) {
+      return null;
+    }
+    return Date.UTC(parsed.getUTCFullYear(), parsed.getUTCMonth(), parsed.getUTCDate());
   }
 
   loadProductos(): void {
@@ -172,13 +296,15 @@ export class PantryComponent implements OnInit, OnDestroy {
   // --- Alta de ítem en despensa (RF-10) ---
 
   openCreateModal(): void {
-    this.isModalOpen = false; // Cierra edición si estaba abierta
+    this.isModalOpen = false;
+    this.isQuickNoteModalOpen = false;
     this.createErrorMessage = false;
     this.createForm.reset({
       productoId: null,
       cantidad: null,
       unidad: null,
-      fechaVencimiento: null
+      fechaVencimiento: null,
+      nota: null
     });
     this.isCreateModalOpen = true;
   }
@@ -204,10 +330,14 @@ export class PantryComponent implements OnInit, OnDestroy {
     const raw = this.createForm.value;
     const payload: CreateItemDespensaDto = {
       productoId: raw.productoId,
-      cantidad: raw.cantidad !== null && raw.cantidad !== '' ? Number(raw.cantidad) : null,
-      unidad: raw.unidad?.trim() ? raw.unidad.trim() : null,
-      fechaVencimiento: raw.fechaVencimiento ? raw.fechaVencimiento : null
+      cantidad: raw.cantidad !== null && raw.cantidad !== '' ? Number(raw.cantidad) : undefined,
+      unidad: raw.unidad?.trim() ? raw.unidad.trim() : undefined,
+      fechaVencimiento: raw.fechaVencimiento ? raw.fechaVencimiento : undefined
     };
+
+    if (raw.nota?.trim()) {
+      payload.nota = raw.nota.trim();
+    }
 
     this.itemDespensaService.create(payload, { skipHandleError: true }).subscribe({
       next: () => {
@@ -219,7 +349,6 @@ export class PantryComponent implements OnInit, OnDestroy {
         this.cdr.detectChanges();
       },
       error: () => {
-        // Mantiene abierto el formulario con los datos ingresados y muestra error controlado
         this.isSubmitting = false;
         this.createErrorMessage = true;
         this.cdr.detectChanges();
@@ -236,16 +365,18 @@ export class PantryComponent implements OnInit, OnDestroy {
     }, 3000);
   }
 
-  // --- Edición, consumo y eliminación ---
+  // --- Edición completa, modal rápido de nota, consumo y eliminación ---
 
   edit(item: ItemDespensaDto): void {
-    this.isCreateModalOpen = false; // Cierra alta si estaba abierta
+    this.isCreateModalOpen = false;
+    this.isQuickNoteModalOpen = false;
     this.selectedItemId = item.id;
 
     this.form.reset({
       cantidad: item.cantidad ?? null,
       unidad: item.unidad ?? null,
-      fechaVencimiento: this.toDateInputValue(item.fechaVencimiento)
+      fechaVencimiento: this.toDateInputValue(item.fechaVencimiento),
+      nota: item.nota ?? null
     });
 
     this.isModalOpen = true;
@@ -262,7 +393,15 @@ export class PantryComponent implements OnInit, OnDestroy {
 
     this.isSaving = true;
 
-    this.itemDespensaService.update(this.selectedItemId, this.form.value).subscribe({
+    const raw = this.form.value;
+    const payload: UpdateItemDespensaDto = {
+      cantidad: raw.cantidad !== null && raw.cantidad !== '' ? Number(raw.cantidad) : undefined,
+      unidad: raw.unidad?.trim() ? raw.unidad.trim() : undefined,
+      fechaVencimiento: raw.fechaVencimiento ? raw.fechaVencimiento : undefined,
+      nota: raw.nota?.trim() ? raw.nota.trim() : undefined
+    };
+
+    this.itemDespensaService.update(this.selectedItemId, payload).subscribe({
       next: () => {
         this.isModalOpen = false;
         this.isSaving = false;
@@ -277,6 +416,57 @@ export class PantryComponent implements OnInit, OnDestroy {
 
   cancelEdit(): void {
     this.isModalOpen = false;
+  }
+
+  openQuickNoteModal(item: ItemDespensaDto): void {
+    if (item.consumido) {
+      return;
+    }
+    this.isCreateModalOpen = false;
+    this.isModalOpen = false;
+    this.quickNoteItem = item;
+    this.quickNoteForm.reset({
+      nota: item.nota ?? null
+    });
+    this.isQuickNoteModalOpen = true;
+  }
+
+  saveQuickNote(): void {
+    if (this.quickNoteForm.invalid) {
+      this.quickNoteForm.markAllAsTouched();
+      return;
+    }
+    if (this.isSavingQuickNote || !this.quickNoteItem?.id) {
+      return;
+    }
+
+    this.isSavingQuickNote = true;
+    const rawNote: string | null = this.quickNoteForm.value.nota;
+
+    const payload: UpdateItemDespensaDto = {
+      cantidad: this.quickNoteItem.cantidad ?? undefined,
+      unidad: this.quickNoteItem.unidad ?? undefined,
+      fechaVencimiento: this.toDateInputValue(this.quickNoteItem.fechaVencimiento),
+      nota: rawNote?.trim() ? rawNote.trim() : undefined
+    };
+
+    this.itemDespensaService.update(this.quickNoteItem.id, payload).subscribe({
+      next: () => {
+        this.isQuickNoteModalOpen = false;
+        this.isSavingQuickNote = false;
+        this.quickNoteItem = null;
+        this.showUpdateSuccess();
+        this.list.get();
+      },
+      error: () => {
+        this.isSavingQuickNote = false;
+      }
+    });
+  }
+
+  cancelQuickNote(): void {
+    this.isQuickNoteModalOpen = false;
+    this.quickNoteItem = null;
   }
 
   consume(id?: string): void {
@@ -307,7 +497,7 @@ export class PantryComponent implements OnInit, OnDestroy {
     }, 3000);
   }
 
-  private toDateInputValue(value?: string | null): string | null {
-    return value ? String(value).substring(0, 10) : null;
+  private toDateInputValue(value?: string | null): string | undefined {
+    return value ? String(value).substring(0, 10) : undefined;
   }
 }

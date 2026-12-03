@@ -443,7 +443,7 @@ export class CatalogComponent implements OnInit, OnDestroy {
     const raw = this.pantryForm.value;
     const payload: CreateItemDespensaDto = {
       productoId: raw.productoId,
-      cantidad: raw.cantidad !== null && raw.cantidad !== '' ? Number(raw.cantidad) : null,
+      cantidad: raw.cantidad !== null && raw.cantidad !== '' ? Number(raw.cantidad) : undefined,
       unidad: raw.unidad?.trim() ? raw.unidad.trim() : null,
       fechaVencimiento: raw.fechaVencimiento || null,
     };
