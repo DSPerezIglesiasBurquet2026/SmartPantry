@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RunSettings>
+  <DataCollectionRunSettings>
+    <DataCollectors>
+      <DataCollector friendlyName="Code Coverage">
+        <Configuration>
+          <Format>cobertura</Format>
+          <CodeCoverage>
+
+            <!-- Solo el código propio que implementa reglas / casos de uso -->
+            <ModulePaths>
+              <Include>
+                <ModulePath>.*SmartPantry\.Domain\.dll$</ModulePath>
+                <ModulePath>.*SmartPantry\.Application\.dll$</ModulePath>
+              </Include>
+            </ModulePaths>
+
+            <!-- OJO: Source usa REGEX sobre la ruta del archivo (no glob como *Dto.cs) -->
+            <Sources>
+              <Exclude>
+                <Source>.*Dto\.cs$</Source>
+                <Source>.*\\Migrations\\.*</Source>
+                <Source>.*Module\.cs$</Source>
+                <Source>.*\.g\.cs$</Source>
+                <Source>.*\.Designer\.cs$</Source>
+                <Source>.*\\obj\\.*</Source>
+                <Source>.*AutoMapperProfile\.cs$</Source>
+                <Source>.*ObjectMapperProfile\.cs$</Source>
+                <Source>.*ConfigurationExtensions?\.cs$</Source>
+                <!-- Arranque / configuracion: migracion automatica de BD, seeders, cache de tokens -->
+                <Source>.*DbMigrationService\.cs$</Source>
+                <Source>.*DbSchemaMigrator\.cs$</Source>
+                <Source>.*DataSeed(er)?Contributor\.cs$</Source>
+                <Source>.*DownloadTokenCacheItem\.cs$</Source>
+              </Exclude>
+            </Sources>
+
+            <!-- Código generado por compilador / marcado explícitamente -->
+            <Attributes>
+              <Exclude>
+                <Attribute>^System\.CodeDom\.Compiler\.GeneratedCodeAttribute$</Attribute>
+                <Attribute>^System\.Diagnostics\.CodeAnalysis\.ExcludeFromCodeCoverageAttribute$</Attribute>
+              </Exclude>
+            </Attributes>
+
+            <IncludeTestAssembly>False</IncludeTestAssembly>
+            <SkipAutoProperties>True</SkipAutoProperties>
+            <UseVerifiableInstrumentation>True</UseVerifiableInstrumentation>
+            <CollectFromChildProcesses>True</CollectFromChildProcesses>
+
+          </CodeCoverage>
+        </Configuration>
+      </DataCollector>
+    </DataCollectors>
+  </DataCollectionRunSettings>
+</RunSettings>

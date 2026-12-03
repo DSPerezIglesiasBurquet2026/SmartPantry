@@ -1,15 +1,17 @@
+// este archivo es SmartPantry\src\SmartPantry.Application\Productos\ProductoAppService.cs
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.Logging;
 using SmartPantry.ClientesExternos;
 using SmartPantry.Preferencias;
+using Volo.Abp;
 using Volo.Abp.Application.Dtos;
 using Volo.Abp.Domain.Repositories;
-using System.Net;
-using Microsoft.Extensions.Logging;
-using System.Linq;
 
 namespace SmartPantry.Productos;
 
@@ -113,15 +115,23 @@ public class ProductoAppService : SmartPantryAppService, IProductoAppService
 
     public async Task<ProductoDto> CreateAsync(CreateProductoDto input)
     {
-        var producto = new Producto(
-            GuidGenerator.Create(),
-            input.CodigoBarras,
-            input.Nombre,
-            input.Marca
-        );
+        var producto = new Producto(GuidGenerator.Create(), input.CodigoBarras, input.Nombre, input.Marca);
+        await ValidarCodigoBarrasUnicoAsync(producto.CodigoBarras, producto.Id);
 
         await _productoRepository.InsertAsync(producto);
         return _mapper.Map(producto);
+    }
+
+    private async Task ValidarCodigoBarrasUnicoAsync(string codigoBarras, Guid idActual)
+    {
+        var existente = await _productoRepository.FindAsync(
+            p => p.CodigoBarras == codigoBarras && p.Id != idActual);
+
+        if (existente != null)
+        {
+            throw new BusinessException(ProductoConsts.ErrorCodigoBarrasDuplicado)
+                .WithData("CodigoBarras", codigoBarras);
+        }
     }
 
     public async Task<ProductoDto> GetAsync(Guid id)
@@ -133,10 +143,11 @@ public class ProductoAppService : SmartPantryAppService, IProductoAppService
     public async Task<ProductoDto> UpdateAsync(Guid id, CreateUpdateProductoDto input)
     {
         var producto = await _productoRepository.GetAsync(id);
-
         producto.SetCodigoBarras(input.CodigoBarras);
         producto.SetNombre(input.Nombre);
         producto.SetMarca(input.Marca);
+
+        await ValidarCodigoBarrasUnicoAsync(producto.CodigoBarras, producto.Id);
 
         await _productoRepository.UpdateAsync(producto);
         return _mapper.Map(producto);

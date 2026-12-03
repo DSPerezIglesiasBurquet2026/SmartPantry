@@ -1,3 +1,5 @@
+//este archivo es SmartPantry\src\SmartPantry.Domain\Productos\Producto.cs
+
 using System;
 using Volo.Abp;
 using Volo.Abp.Domain.Entities.Auditing;

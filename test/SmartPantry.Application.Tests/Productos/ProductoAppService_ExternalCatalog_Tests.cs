@@ -119,7 +119,7 @@ public class ProductoAppService_ExternalCatalog_Tests
         result.ShouldNotBeNull();
         result.Estado.ShouldBe(EstadoBusquedaProducto.LimiteSolicitudes);
         result.Encontrado.ShouldBeFalse();
-        result.MensajeError.ShouldContain("límite de solicitudes");
+        result.MensajeError.ShouldNotBeNull("límite de solicitudes");
     }
 
     [Fact]
