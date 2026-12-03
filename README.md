@@ -1,97 +1,224 @@
-# SmartPantry
+# SmartPantry — Despensa Inteligente y Perfil Nutricional
 
-Repositorio del Trabajo Práctico Integrador de Desarrollo de Software 2026.
+
+Repositorio del Trabajo Práctico Integrador de **Desarrollo de Software (UTN FRCU · 2026)**.
+
+
+Aplicación web desarrollada sobre **ABP Framework (Application Layered)** con backend en **ASP.NET Core (.NET 10)**, **Entity Framework Core**, **SQL Server**, frontend en **Angular 22** e integración desacoplada con **Open Food Facts** (Product Opener API v3 + Search-a-licious).
+
+
+> **Aviso de alcance y ética:** La información nutricional, de ingredientes y alérgenos proviene de fuentes externas públicas (Open Food Facts). Esta aplicación es estrictamente informativa y **no brinda diagnóstico ni indicación médica**.
+
+
+---
+
 
 ## Integrantes
-- Manuel Perez - manuelperezseg
-- Ignacio Iglesias - puma189
-- Genaro Burquet - genaburquet
 
-## Cómo ejecutar
 
-### Requisitos
+- **Manuel Perez** — `manuelperezseg`
+- **Ignacio Iglesias** — `puma189`
+- **Genaro Burquet** — `genaburquet`
 
-- .NET 10.0 SDK
-- Visual Studio 2022 o 2026, con la carga de trabajo *Desarrollo de ASP.NET y web*
-- Node.js 24 LTS (24.15.0 o superior)
-- Yarn 1.22.x
-- SQL Server Developer o SQL Server Express (instalado localmente)
-- SQL Server Management Studio (SSMS)
-- ABP Studio Desktop
-- Git
 
-### Configuración local
+---
 
-Editar solo el valor de `Default` en `ConnectionStrings`, presente en dos archivos:
 
-- `src/SmartPantry.DbMigrator/appsettings.json`
-- `src/SmartPantry.HttpApi.Host/appsettings.json`
+## Cómo ejecutar el proyecto localmente
 
-En nuestro caso usamos LocalDB y la autenticación integrada de Windows:
+
+### Requisitos previos
+
+
+- **.NET SDK 10.0** o superior (verificado con .NET SDK 10 / 11 apuntando a `net10.0`)
+- **Visual Studio 2022 / 2026** (carga de trabajo *Desarrollo de ASP.NET y web*) o CLI de `dotnet`
+- **Node.js 24 LTS** (24.15.0 o superior)
+- **Yarn 1.22.x**
+- **SQL Server** (Developer, Express o **SQL Server LocalDB** instalado con Visual Studio)
+- **Git**
+
+
+### Configuración local y variables
+
+
+La cadena de conexión `ConnectionStrings:Default` apunta por defecto a LocalDB con autenticación integrada de Windows (sin credenciales hardcodeadas) en:
+
+
+- [`src/SmartPantry.DbMigrator/appsettings.json`](src/SmartPantry.DbMigrator/appsettings.json)
+- [`src/SmartPantry.HttpApi.Host/appsettings.json`](src/SmartPantry.HttpApi.Host/appsettings.json)
+
 
 ```json
 {
   "ConnectionStrings": {
-    "Default": "Server=(localdb)\\MSSQLLocalDB;Database=SmartPantry;Trusted_Connection=True"
+    "Default": "Server=(LocalDb)\\MSSQLLocalDB;Database=SmartPantry;Trusted_Connection=True;TrustServerCertificate=true"
   }
 }
 ```
 
-Si en algún momento se usa un servidor remoto o una cadena con usuario/contraseña, no versionarla: usar User Secrets o la variable de entorno `ConnectionStrings__Default`.
 
-### Puesta en marcha
+> Si se utiliza una instancia SQL Server con usuario/contraseña o un servidor remoto, **no versionar secretos**: configurarlos mediante **User Secrets** o la variable de entorno `ConnectionStrings__Default`.
 
-1. Restaurar las dependencias cliente: ``` abp install-libs ``` (si falla desde ABP Studio, correr ``` yarn install ``` manualmente dentro de `/angular`, ya que a nosotros nos falló)
-2. Restaurar y compilar el backend: abrir `SmartPantry.slnx` en Visual Studio y compilar. O ejecutar: 
-    ```
-    dotnet restore ./SmartPantry.slnx` + `dotnet build ./SmartPantry.slnx
-    ```
-3. Ejecutar `SmartPantry.DbMigrator` para crear la base y los datos iniciales. O ejecutar:
-    ```
-    dotnet run --project ./src/SmartPantry.DbMigrator
-    ```
-4. Levantar la API:
-    ```
-    dotnet run --project ./src/SmartPantry.HttpApi.Host
-    ```
 
-5. Levantar el frontend (ejecutar en otra terminal):
+#### Variables de configuración relevantes (`appsettings.json`)
+
+
+| Archivo | Clave | Valor por defecto | Propósito |
+|---|---|---|---|
+| `HttpApi.Host` / `DbMigrator` | `ConnectionStrings:Default` | `Server=(LocalDb)\MSSQLLocalDB;Database=SmartPantry;...` | Conexión a SQL Server |
+| `HttpApi.Host` | `App:SelfUrl` | `https://localhost:44352` | URL base del backend / AuthServer |
+| `HttpApi.Host` | `App:AngularUrl` | `http://localhost:4200` | URL base de la SPA Angular |
+| `HttpApi.Host` | `App:CorsOrigins` | `http://localhost:4200` | Orígenes CORS habilitados |
+| `HttpApi.Host` | `OpenFoodFacts:SearchaliciousUrl` *(opcional)* | `https://search.openfoodfacts.org/search` | Endpoint configurable para búsqueda por texto |
+| `angular/src/environments/environment.ts` | `apis.default.url` | `https://localhost:44352` | URL de la API consumida por Angular |
+
+
+### Puesta en marcha paso a paso
+
+
+1. **Instalar dependencias del frontend:**
+   ```bash
+   cd angular
+   yarn install --frozen-lockfile
+   cd ..
    ```
+   *(Si `abp install-libs` falla desde ABP Studio, correr `yarn install` manualmente dentro de `angular/`).*
+
+
+2. **Restaurar y compilar el backend:**
+   ```bash
+   dotnet restore ./SmartPantry.slnx
+   dotnet build ./SmartPantry.slnx --configuration Release --no-restore
+   ```
+
+
+3. **Aplicar migraciones y sembrar datos iniciales (`DbMigrator`):**
+   ```bash
+   dotnet run --project ./src/SmartPantry.DbMigrator --configuration Release
+   ```
+   Esto crea la base de datos en SQL Server, aplica las 8 migraciones acumuladas y siembra el usuario administrador de ABP junto con los datos iniciales de prueba de despensa (`DespensaDataSeedContributor`).
+
+
+4. **Levantar la API backend (`HttpApi.Host`):**
+   ```bash
+   dotnet run --project ./src/SmartPantry.HttpApi.Host
+   ```
+
+
+5. **Levantar la aplicación Angular (en otra terminal):**
+   ```bash
    cd angular
    yarn start
    ```
-6. URLs locales:
-   - Para la API: `https://localhost:44352`
-   - Para Angular: `http://localhost:4200`
 
-### Verificación
 
-- Backend:
-  ```
+6. **URLs locales:**
+   - **Frontend Angular:** `http://localhost:4200`
+   - **API Backend & Swagger:** `https://localhost:44352` (`https://localhost:44352/swagger`)
+
+
+---
+
+
+## Usuarios y credenciales de prueba
+
+
+| Rol | Usuario / Email | Contraseña | Capacidades |
+|---|---|---|---|
+| **Administrador** (sembrado por `DbMigrator`) | `admin` / `admin@abp.io` | `1q2w3E*` | Acceso completo, gestión de usuarios/roles ABP (`/identity/users`) y panel de métricas externas (`/admin/metrics`). |
+| **Usuario estándar** | Registrable desde la UI (`/account/register`) o creado por `admin` | Definida al crear/registrar | Acceso a Mi Despensa (`/pantry`), Catálogo (`/catalog`), Preferencias (`/preferences`), notas privadas y advertencias propias. |
+
+
+---
+
+
+## Verificación, pruebas y cobertura
+
+
+### Backend (.NET)
+
+
+- **Compilación y suite completa (Unitarias + Integración EF Core + Host):**
+  ```bash
   dotnet build ./SmartPantry.slnx --configuration Release
-  dotnet test ./SmartPantry.slnx --configuration Release
+  dotnet test ./SmartPantry.slnx --configuration Release --no-build
   ```
-- Frontend:
+- **Medición de cobertura consolidada (`CodeCoverage.runsettings`, umbral exigido >= 70%):**
+  ```powershell
+  .\verificar-cobertura.ps1
   ```
-  cd angular
-  yarn build
-  yarn test --watch=false
+  O manualmente con el recolector oficial:
+  ```bash
+  dotnet test ./SmartPantry.slnx --configuration Release --settings CodeCoverage.runsettings --collect:"Code Coverage;Format=Cobertura"
   ```
 
-### Estructura de la solución
 
-- `angular`: aplicación Angular
-- `SmartPantry.DbMigrator`: aplicación de consola que aplica migraciones y siembra datos iniciales
-- `SmartPantry.HttpApi.Host`: API ASP.NET Core expuesta a los clientes
-- `test/`: proyectos de test (`Application.Tests`, `Domain.Tests`, `EntityFrameworkCore.Tests`)
+#### Resultados verificados (última ejecución en rama de entrega)
 
-## Documentación TP-10: Pantalla "Mi Despensa"
 
-### Decisiones de Diseño e Implementación
-- **Uso del ListService:** Se optó por inyectar y utilizar el `ListService` proporcionado por el framework ABP, dado que la operación `GetListAsync` del backend devuelve resultados de forma paginada (`PagedResultDto`). Esto nos permite delegar la responsabilidad del estado de paginación y ordenamiento directamente al servicio de ABP.
-- **Manejo de Ítems Consumidos (Regla de Negocio 6):** El equipo decidió que los ítems marcados como consumidos NO se eliminan automáticamente. En su lugar, se conservan a modo de historial visualmente diferenciados (tachados y con una etiqueta "Consumido") y se deshabilitan las opciones de edición para proteger la integridad del dato histórico. La eliminación queda como una acción explícita del usuario.
-- **Criterio de Fechas:** Las fechas de vencimiento se renderizan aplicando el formato de la configuración regional local del navegador del usuario (utilizando el pipe de Angular `date:'shortDate'`), aunque en el backend (y worker) operen con criterio UTC.
-- **Aislamiento de Datos (Prevención de Enumeración):** Se definió que si un usuario intenta operar (editar, consumir o eliminar) sobre un ítem que pertenece a otro usuario mediante la API, el sistema retorne un error HTTP `404 Not Found` en lugar de un `403 Forbidden`. Esta medida de seguridad evita la enumeración de IDs, impidiendo que un atacante pueda confirmar la existencia de registros ajenos; en el contexto del usuario actual, el ítem ajeno simplemente "no existe".
-- **Manejo de Errores HTTP:** 
-  * Se aplicó la configuración `{ skipHandleError: true }` exclusivamente en la obtención del listado de ítems. El motivo es que el componente ya posee un estado visual dedicado (`hasError = true`) que renderiza un mensaje amigable y un botón de "Reintentar", evitando así mostrar cuadros de diálogo duplicados (el global de ABP y el local del componente).
-  * Para las peticiones de mutación (Editar, Consumir, Eliminar), se dejó el manejo predeterminado de ABP, garantizando que el usuario nunca vea detalles técnicos en crudo.
+- **Tests Backend:** `110/110` aprobados (`0` fallidos):
+  - `SmartPantry.Domain.Tests`: `15/15`
+  - `SmartPantry.HttpApi.Host.Tests`: `18/18`
+  - `SmartPantry.Application.Tests`: `33/33`
+  - `SmartPantry.EntityFrameworkCore.Tests`: `44/44`
+- **Cobertura de líneas consolidada (`CodeCoverage.runsettings`):**
+  - `SmartPantry.Domain`: `201 / 201` (**100%**)
+  - `SmartPantry.Application`: `358 / 496` (**72,18%**)
+  - **TOTAL consolidado:** `559 / 697` (**80,2%** — supera el mínimo de 70%)
+
+
+### Frontend (Angular + Vitest)
+
+
+```bash
+cd angular
+yarn build
+yarn test --watch=false
+```
+
+
+- **Build Angular (`yarn build`):** Exitoso (`0` errores).
+- **Tests Unitarios (`yarn test --watch=false`):** `6` archivos de prueba, `42/42` tests aprobados.
+
+
+---
+
+
+## Evidencia de integración externa (Open Food Facts)
+
+
+La dependencia externa está encapsulada detrás de `IExternalProductCatalogClient` (`SmartPantry.Application`) e implementada en `OpenFoodFactsProductCatalogClient` (`SmartPantry.HttpApi.Host`) mediante `IHttpClientFactory`:
+
+
+1. **Consulta por código de barras (RF-05):**
+   - `GET https://world.openfoodfacts.org/product/{barcode}.json?fields=code,product_name,brands,image_url,categories_tags,ingredients_text,allergens_tags,nutriscore_grade,nova_group`
+   - Expuesta vía `GET /api/app/producto/buscar-por-codigo`.
+2. **Búsqueda por texto libre (RF-06):**
+   - `POST https://search.openfoodfacts.org/search` con paginación (`page`, `page_size`), idiomas (`es`, `en`) y proyección explícita de campos.
+   - Expuesta vía `POST /api/app/producto/buscar-por-texto` (AppService autenticado).
+3. **Configuración de cliente HTTP y resiliencia:**
+   - Timeout configurado en `10s` y cabecera `User-Agent` identificable: `SmartPantryUTNFRCU - C# - Version 1.0 - contacto@smartpantry.utn.edu.ar`.
+   - Manejo diferenciado de respuestas: `404` (`NoEncontrado` / página vacía), `429` (`LimiteSolicitudes`) y `5xx` / timeout / red caída (`ServicioNoDisponible`).
+   - Preservación de datos faltantes (RF-09): propiedades ausentes o grados `unknown`/`not-applicable` se conservan como `null` y en Angular se muestran como *"No especificado"*.
+4. **Observabilidad y métricas sin datos sensibles (HU-05, RN-5):**
+   - `MetricsLoggingHttpMessageHandler` intercepta cada llamada externa, mide su latencia con `Stopwatch` y encola un `RegistroLlamadaExterna` hacia `MetricsPersistenceBackgroundService` (vía `Channel<T>`), guardando exclusivamente tipo de operación, duración en ms, código HTTP, éxito y fecha UTC, sin persistir tokens ni payloads completos.
+   - El administrador consulta los agregados mediante `GET /api/app/metrica-integracion-externa/resumen` (protegido por `[Authorize(SmartPantryPermissions.Admin)]` y rol `admin`).
+
+
+---
+
+
+## Estructura de la solución y documentación adicional
+
+
+- `src/SmartPantry.Domain`: Entidades y agregados (`Producto`, `ItemDespensa`, `AdvertenciaVencimiento`, `PreferenciaUsuario`, `RegistroLlamadaExterna`), servicios de dominio (`ProcesadorVencimientosManager`, `ComparadorPreferenciasDomainService`) y seeders.
+- `src/SmartPantry.Application` y `Application.Contracts`: Casos de uso (`ProductoAppService`, `ItemDespensaAppService`, `PreferenciaUsuarioAppService`, `MetricaIntegracionExternaAppService`), `VencimientosWorker`, contratos e interfaces externas.
+- `src/SmartPantry.EntityFrameworkCore`: `SmartPantryDbContext`, configuraciones Fluent API, índices únicos y 8 migraciones EF Core versionadas.
+- `src/SmartPantry.HttpApi.Host`: Exposición HTTP/Swagger/OpenIddict, `OpenFoodFactsProductCatalogClient`, telemetría HTTP y worker en segundo plano.
+- `src/SmartPantry.DbMigrator`: Consola de migraciones y seed inicial para SQL Server.
+- `angular`: SPA Angular con las vistas `/`, `/pantry`, `/catalog`, `/preferences` y `/admin/metrics` consumiendo proxies generados de ABP.
+- `test/`: Suites `Domain.Tests`, `Application.Tests`, `EntityFrameworkCore.Tests`, `HttpApi.Host.Tests` y `TestBase`.
+- **Documentación técnica del equipo:**
+  - [Decisiones de Diseño y Arquitectura](docs/DECISIONES_DE_DISENO.md)
+  - [Convenciones y Contratos de API](docs/CONVENCIONES_Y_CONTRATOS.md)
+  - [Guía de Contribución y Ramas](CONTRIBUTING.md)
