@@ -13,25 +13,25 @@
       <div class="btn-group" role="group" [attr.aria-label]="'::Metrics:DateRange' | abpLocalization">
         <button type="button"
                 class="btn btn-sm"
-                [class.btn-primary]="selectedRange === '24h'"
-                [class.btn-outline-primary]="selectedRange !== '24h'"
-                [disabled]="isLoading"
+                [class.btn-primary]="selectedRange() === '24h'"
+                [class.btn-outline-primary]="selectedRange() !== '24h'"
+                [disabled]="isLoading()"
                 (click)="onRangeChange('24h')">
           {{ '::Metrics:Range24h' | abpLocalization }}
         </button>
         <button type="button"
                 class="btn btn-sm"
-                [class.btn-primary]="selectedRange === '7d'"
-                [class.btn-outline-primary]="selectedRange !== '7d'"
-                [disabled]="isLoading"
+                [class.btn-primary]="selectedRange() === '7d'"
+                [class.btn-outline-primary]="selectedRange() !== '7d'"
+                [disabled]="isLoading()"
                 (click)="onRangeChange('7d')">
           {{ '::Metrics:Range7d' | abpLocalization }}
         </button>
         <button type="button"
                 class="btn btn-sm"
-                [class.btn-primary]="selectedRange === 'all'"
-                [class.btn-outline-primary]="selectedRange !== 'all'"
-                [disabled]="isLoading"
+                [class.btn-primary]="selectedRange() === 'all'"
+                [class.btn-outline-primary]="selectedRange() !== 'all'"
+                [disabled]="isLoading()"
                 (click)="onRangeChange('all')">
           {{ '::Metrics:RangeAll' | abpLocalization }}
         </button>
@@ -40,16 +40,16 @@
       <button type="button"
               class="btn btn-sm btn-outline-secondary"
               data-testid="refresh-metrics-btn"
-              [disabled]="isLoading"
+              [disabled]="isLoading()"
               (click)="cargarMetricas()">
-        <i class="fas fa-sync-alt me-1" [class.fa-spin]="isLoading" aria-hidden="true"></i>
+        <i class="fas fa-sync-alt me-1" [class.fa-spin]="isLoading()" aria-hidden="true"></i>
         {{ '::Metrics:Refresh' | abpLocalization }}
       </button>
     </div>
   </div>
 
   <!-- Estado 1: Carga -->
-  @if (isLoading) {
+  @if (isLoading()) {
   <div class="card shadow-sm border-0 py-5 text-center" data-testid="metrics-loading">
     <div class="card-body">
       <div class="spinner-border text-primary mb-3" role="status">
@@ -61,11 +61,11 @@
   }
 
   <!-- Estado 2: Error -->
-  @if (!isLoading && errorMessage) {
+  @if (!isLoading() && errorMessage()) {
   <div class="alert alert-danger d-flex flex-wrap align-items-center justify-content-between gap-3" role="alert" data-testid="metrics-error">
     <div class="d-flex align-items-center gap-2">
       <i class="fas fa-exclamation-triangle fa-lg" aria-hidden="true"></i>
-      <span>{{ errorMessage | abpLocalization }}</span>
+      <span>{{ errorMessage()! | abpLocalization }}</span>
     </div>
     <button type="button" class="btn btn-sm btn-danger" data-testid="retry-metrics-btn" (click)="cargarMetricas()">
       <i class="fas fa-redo me-1" aria-hidden="true"></i>
@@ -75,7 +75,7 @@
   }
 
   <!-- Estado 3: Vacío -->
-  @if (!isLoading && !errorMessage && metrics && !hasData) {
+  @if (!isLoading() && !errorMessage() && metrics() && !hasData()) {
   <div class="card shadow-sm border-0 py-5 text-center" data-testid="metrics-empty">
     <div class="card-body">
       <i class="fas fa-inbox fa-3x text-muted mb-3" aria-hidden="true"></i>
@@ -90,7 +90,7 @@
   }
 
   <!-- Estado 4: Resultados -->
-  @if (!isLoading && !errorMessage && metrics && hasData) {
+  @if (!isLoading() && !errorMessage() && metrics() && hasData()) {
   <!-- Tarjetas KPI -->
   <div class="row g-3 mb-4" data-testid="metrics-kpis">
     <!-- Total de Peticiones Externas -->
@@ -106,10 +106,10 @@
             </span>
           </div>
           <div class="display-6 fw-bold" data-testid="kpi-total">
-            {{ metrics.totalLlamadas | number }}
+            {{ metrics()!.totalLlamadas | number }}
           </div>
           <small class="text-muted">
-            {{ '::Metrics:SuccessfulCount' | abpLocalization }}: {{ metrics.llamadasExitosas | number }}
+            {{ '::Metrics:SuccessfulCount' | abpLocalization }}: {{ metrics()!.llamadasExitosas | number }}
           </small>
         </div>
       </div>
@@ -123,12 +123,12 @@
             <span class="text-muted small fw-semibold text-uppercase">
               {{ '::Metrics:SuccessRate' | abpLocalization }}
             </span>
-            <span class="badge" [ngClass]="tasaExitoBadgeClass">
-              {{ metrics.tasaExitoPorcentaje | number: '1.1-2' }}%
+            <span class="badge" [ngClass]="tasaExitoBadgeClass()">
+              {{ metrics()!.tasaExitoPorcentaje | number: '1.1-2' }}%
             </span>
           </div>
-          <div class="display-6 fw-bold" [ngClass]="tasaExitoColorClass" data-testid="kpi-success-rate">
-            {{ metrics.tasaExitoPorcentaje | number: '1.1-2' }}%
+          <div class="display-6 fw-bold" [ngClass]="tasaExitoColorClass()" data-testid="kpi-success-rate">
+            {{ metrics()!.tasaExitoPorcentaje | number: '1.1-2' }}%
           </div>
           <small class="text-muted">{{ '::Metrics:SuccessRateHint' | abpLocalization }}</small>
         </div>
@@ -148,10 +148,10 @@
             </span>
           </div>
           <div class="display-6 fw-bold text-danger" data-testid="kpi-errors">
-            {{ metrics.llamadasFallidas | number }}
+            {{ metrics()!.llamadasFallidas | number }}
           </div>
           <small class="text-muted">
-            {{ '::Metrics:RateLimitAndServerErrors' | abpLocalization }}: {{ llamadasRateLimitYServidor | number }}
+            {{ '::Metrics:RateLimitAndServerErrors' | abpLocalization }}: {{ llamadasRateLimitYServidor() | number }}
           </small>
         </div>
       </div>
@@ -170,7 +170,7 @@
             </span>
           </div>
           <div class="display-6 fw-bold" data-testid="kpi-latency">
-            {{ metrics.tiempoPromedioRespuestaMs | number: '1.0-0' }} <span class="fs-5 fw-normal text-muted">ms</span>
+            {{ metrics()!.tiempoPromedioRespuestaMs | number: '1.0-0' }} <span class="fs-5 fw-normal text-muted">ms</span>
           </div>
           <small class="text-muted">{{ '::Metrics:AvgLatencyHint' | abpLocalization }}</small>
         </div>
@@ -201,7 +201,7 @@
                 </tr>
               </thead>
               <tbody>
-                @for (item of desgloseCodigosHttp; track item.clave) {
+                @for (item of desgloseCodigosHttp(); track item.clave) {
                 <tr>
                   <td>
                     <span class="badge" [ngClass]="getCodigoBadgeClass(item.clave)">
@@ -240,7 +240,7 @@
                 </tr>
               </thead>
               <tbody>
-                @for (op of desgloseOperaciones; track op.clave) {
+                @for (op of desgloseOperaciones(); track op.clave) {
                 <tr>
                   <td>
                     <i class="me-2 text-muted"
