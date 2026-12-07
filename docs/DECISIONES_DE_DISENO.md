@@ -16,7 +16,7 @@ La solución mantiene el monolito en capas de ABP (`Domain.Shared`, `Domain`, `A
 - **Separación de responsabilidades:**
   - **Domain:** Concentra las invariantes y reglas de negocio puras sin dependencias hacia HTTP, Angular ni EF Core (`Producto`, `ItemDespensa`, `AdvertenciaVencimiento`, `PreferenciaUsuario`, `RegistroLlamadaExterna`, `ProcesadorVencimientosManager`, `ComparadorPreferenciasDomainService`, `TextoNormalizador`).
   - **Application / Contracts:** Expone los contratos DTO y los `AppService` que autorizan mediante `[Authorize]`, obtienen la identidad del usuario autenticado con `ICurrentUser` y coordinan repositorios y servicios de dominio.
-  - **EntityFrameworkCore:** Configura mapeos Fluent API, conversiones, claves foráneas, índices únicos y migraciones versionadas para SQL Server.
+  - **EntityFrameworkCore:** Configura mapeos Fluent API, conversiones, claves foráneas, índices únicos y 9 migraciones versionadas para SQL Server.
   - **HttpApi.Host:** Compone la exposición REST, OpenIddict, Swagger, el cliente HTTP hacia Open Food Facts (`IHttpClientFactory`) y la infraestructura de telemetría.
 
 
@@ -28,7 +28,7 @@ La solución mantiene el monolito en capas de ABP (`Domain.Shared`, `Domain`, `A
 
 ### 2.1. Agregados Independientes y Consistencia
 Se modelaron Aggregate Roots separados por ciclo de vida y frontera transaccional:
-- **`Producto`:** Catálogo interno reutilizable entre usuarios, identificado unívocamente por `CodigoBarras`.
+- **`Producto`:** Catálogo interno reutilizable entre usuarios; cuando el catálogo externo informa `CodigoBarras`, este identifica al producto de forma única (si falta, se conserva como `null` sin inventar un código ficticio).
 - **`ItemDespensa`:** Recurso privado perteneciente a un `PropietarioId` (`Guid`), referenciando a `Producto` por clave foránea y permitiendo atributos opcionales (`Cantidad`, `Unidad`, `FechaVencimiento`, `Nota`).
 - **`AdvertenciaVencimiento`:** Entidad gestionada de forma idempotente por el procesador periódico de vencimientos, vinculada a `ItemDespensa` mediante índice único compuesto `(ItemDespensaId, Tipo)`.
 - **`PreferenciaUsuario`:** Agregado 1:1 por usuario (`UserId` único), almacenando `AlergenosVigilados` e `IngredientesVigilados` como JSON serializado mediante `ValueConverter` y `ValueComparer` en EF Core, evitando tablas auxiliares innecesarias mientras se preserva limpieza, deduplicación y límites (`MaxItems = 50`, `MaxItemLength = 100`) dentro del dominio.
@@ -36,9 +36,9 @@ Se modelaron Aggregate Roots separados por ciclo de vida y frontera transacciona
 
 
 ### 2.2. Unicidad de Código de Barras (RF-08)
-La protección contra duplicados se aplica en **dos niveles**:
-1. **Nivel Aplicación (`ProductoAppService.ValidarCodigoBarrasUnicoAsync`):** Verifica existencia previa antes de insertar o actualizar (aplicando `Trim()` en el dominio) y lanza `BusinessException(ProductoConsts.ErrorCodigoBarrasDuplicado)`.
-2. **Nivel Base de Datos (`SmartPantryDbContext`):** Índice único (`HasIndex(x => x.CodigoBarras).IsUnique()`) como red de seguridad ante concurrencia o inserciones directas por repositorio.
+La protección contra duplicados aplica cuando el código de barras está informado y se resuelve en **dos niveles**:
+1. **Nivel Aplicación (`ProductoAppService.ValidarCodigoBarrasUnicoAsync`):** Si `CodigoBarras` no es `null`, verifica existencia previa antes de insertar o actualizar (aplicando `Trim()` en el dominio) y lanza `BusinessException(ProductoConsts.ErrorCodigoBarrasDuplicado)`. Cuando falta código (`null`), se omite la comparación para no fusionar productos distintos.
+2. **Nivel Base de Datos (`SmartPantryDbContext`):** Índice único filtrado (`HasIndex(x => x.CodigoBarras).IsUnique().HasFilter("[CodigoBarras] IS NOT NULL")`) como red de seguridad ante concurrencia o inserciones directas por repositorio, permitiendo coexistir múltiples productos sin código.
 
 
 ### 2.3. Ítems Consumidos como Historial (RN-6)
@@ -107,5 +107,5 @@ En lugar de eliminar físicamente los ítems consumidos:
 - **Limpieza de navegación:** En `route.provider.ts` se retiraron las entradas del tutorial (`Books` y `Authors`) del menú principal manteniendo sus rutas/clases base para no romper tests heredados del template ABP.
 - **Estrategia de verificación:**
   - Tests unitarios y de integración en memoria (SQLite) sin dependencia de red ni Internet (`IExternalProductCatalogClient` mockeado).
-  - Verificación de migraciones en **SQL Server LocalDB** ejecutando `SmartPantry.DbMigrator` sobre una base limpia desde la migración inicial hasta `20261202232859_Add_Nota_To_ItemDespensa`.
+  - Verificación de migraciones en **SQL Server LocalDB** ejecutando `SmartPantry.DbMigrator` sobre una base limpia desde la migración inicial hasta `20261207204414_Producto_CodigoBarras_Opcional`.
   - Control de cobertura con `CodeCoverage.runsettings` y `verificar-cobertura.ps1`, excluyendo DTOs, migraciones, módulos de arranque y seeders.

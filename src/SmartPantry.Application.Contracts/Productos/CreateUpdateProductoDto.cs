@@ -6,7 +6,7 @@ public class CreateUpdateProductoDto
 
 {
     [StringLength(ProductoConsts.MaxCodigoBarrasLength)]
-    public string CodigoBarras { get; set; }
+    public string? CodigoBarras { get; set; }
 
     [Required]
     [StringLength(ProductoConsts.MaxNombreLength)]

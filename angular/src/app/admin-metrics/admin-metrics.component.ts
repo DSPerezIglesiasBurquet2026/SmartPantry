@@ -32,18 +32,19 @@ export class AdminMetricsComponent implements OnInit {
 
   hasData = computed(() => {
     const data = this.metrics();
-    return !!data && data.totalLlamadas > 0;
+    return (data?.totalLlamadas ?? 0) > 0;
   });
 
   tasaExitoColorClass = computed(() => {
     const data = this.metrics();
-    if (!data || data.totalLlamadas === 0) {
+    if (!data || (data.totalLlamadas ?? 0) === 0) {
       return 'text-muted';
     }
-    if (data.tasaExitoPorcentaje > 95) {
+    const tasa = data.tasaExitoPorcentaje ?? 0;
+    if (tasa > 95) {
       return 'text-success';
     }
-    if (data.tasaExitoPorcentaje >= 80) {
+    if (tasa >= 80) {
       return 'text-warning';
     }
     return 'text-danger';
@@ -51,13 +52,14 @@ export class AdminMetricsComponent implements OnInit {
 
   tasaExitoBadgeClass = computed(() => {
     const data = this.metrics();
-    if (!data || data.totalLlamadas === 0) {
+    if (!data || (data.totalLlamadas ?? 0) === 0) {
       return 'bg-secondary';
     }
-    if (data.tasaExitoPorcentaje > 95) {
+    const tasa = data.tasaExitoPorcentaje ?? 0;
+    if (tasa > 95) {
       return 'bg-success';
     }
-    if (data.tasaExitoPorcentaje >= 80) {
+    if (tasa >= 80) {
       return 'bg-warning text-dark';
     }
     return 'bg-danger';
@@ -79,10 +81,10 @@ export class AdminMetricsComponent implements OnInit {
 
   desgloseCodigosHttp = computed<DesgloseItem[]>(() => {
     const data = this.metrics();
-    if (!data?.conteoPorCodigoEstado || data.totalLlamadas === 0) {
+    const total = data?.totalLlamadas ?? 0;
+    if (!data?.conteoPorCodigoEstado || total === 0) {
       return [];
     }
-    const total = data.totalLlamadas;
     return Object.entries(data.conteoPorCodigoEstado)
       .map(([clave, cantidad]) => ({
         clave,
@@ -94,10 +96,10 @@ export class AdminMetricsComponent implements OnInit {
 
   desgloseOperaciones = computed<DesgloseItem[]>(() => {
     const data = this.metrics();
-    if (!data?.conteoPorTipoOperacion || data.totalLlamadas === 0) {
+    const total = data?.totalLlamadas ?? 0;
+    if (!data?.conteoPorTipoOperacion || total === 0) {
       return [];
     }
-    const total = data.totalLlamadas;
     return Object.entries(data.conteoPorTipoOperacion).map(([clave, cantidad]) => ({
       clave,
       cantidad,

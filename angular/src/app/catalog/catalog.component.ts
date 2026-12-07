@@ -10,17 +10,34 @@ import {
   Validators,
 } from '@angular/forms';
 import { NgbPagination } from '@ng-bootstrap/ng-bootstrap';
-import { of, Subject } from 'rxjs';
+import { Observable, of, Subject } from 'rxjs';
 import { catchError, debounceTime, distinctUntilChanged, switchMap, takeUntil } from 'rxjs/operators';
 
 import { ProductoService } from '../proxy/productos/producto.service';
 import { ProductoDto, ResultadoBusquedaProductoDto } from '../proxy/productos/models';
 import { EstadoBusquedaProducto } from '../proxy/productos/estado-busqueda-producto.enum';
+import { EstadoVerificacionAlergenos } from '../proxy/preferencias/estado-verificacion-alergenos.enum';
 import { ItemDespensaService } from '../proxy/despensa/item-despensa.service';
 import { CreateItemDespensaDto } from '../proxy/despensa/models';
 
 export type SearchMode = 'barcode' | 'text';
 export type CatalogErrorType = 'rate_limit' | 'service_unavailable' | 'generic' | null;
+
+/** Resultado de RF-12 tal como se muestra al agregar a la despensa. */
+export type PantryEvaluationKind = 'incompatible' | 'unverifiable' | 'clear';
+
+export interface PantryEvaluation {
+  kind: PantryEvaluationKind;
+  coincidencias: string[];
+  mensaje: string;
+  leyenda: string;
+}
+
+const LEYENDA_RN1 = 'Esta aplicación es informativa y no brinda diagnóstico ni indicación médica.';
+const MSG_INCOMPATIBLE = 'Se detectó un alérgeno o ingrediente vigilado en este producto.';
+const MSG_UNVERIFIABLE =
+  'No verificable: Open Food Facts no informa los ingredientes o alérgenos de este producto.';
+const MSG_CLEAR = 'No se detectaron coincidencias con la información provista.';
 
 function validDate(control: AbstractControl): ValidationErrors | null {
   const value = control.value;
@@ -78,6 +95,9 @@ export class CatalogComponent implements OnInit, OnDestroy {
   addToPantrySuccess = false;
   addToPantryError: string | null = null;
   pantryForm!: FormGroup;
+
+  // Evaluación de preferencias al agregar a la despensa (RF-12, RN-1, RN-2)
+  pantryEvaluation: PantryEvaluation | null = null;
 
   private textDebounce$ = new Subject<string>();
   private destroy$ = new Subject<void>();
@@ -313,6 +333,7 @@ export class CatalogComponent implements OnInit, OnDestroy {
     this.isAddToPantryOpen = false;
     this.addToPantrySuccess = false;
     this.addToPantryError = null;
+    this.pantryEvaluation = null;
   }
 
   closeDetail(): void {
@@ -321,6 +342,7 @@ export class CatalogComponent implements OnInit, OnDestroy {
     this.isAddToPantryOpen = false;
     this.addToPantrySuccess = false;
     this.addToPantryError = null;
+    this.pantryEvaluation = null;
   }
 
   hasValue(value?: string | null): boolean {
@@ -363,7 +385,94 @@ export class CatalogComponent implements OnInit, OnDestroy {
     }
   }
 
-  // --- Agregar a mi despensa desde detalle (RF-08 & RF-10) ---
+  // --- Agregar a mi despensa desde detalle (RF-08, RF-10 & RF-12) ---
+
+  /** Código de barras faltante => null. Nunca se inventa un identificador. */
+  private normalizeBarcode(value?: string | null): string | null {
+    const trimmed = (value ?? '').trim();
+    return trimmed.length > 0 ? trimmed : null;
+  }
+
+  /**
+   * RF-12 al agregar a la despensa. Usa la evaluación que calcula el backend con las
+   * preferencias del usuario y mantiene RN-2: si faltan ingredientes o alérgenos el
+   * estado es "No verificable", nunca "sin coincidencias".
+   */
+  private buildPantryEvaluation(product: ResultadoBusquedaProductoDto): PantryEvaluation | null {
+    const missingData = !this.hasItems(product.ingredientes) || !this.hasItems(product.alergenos);
+    const unverifiable = (
+      mensaje: string = MSG_UNVERIFIABLE,
+      leyenda: string = LEYENDA_RN1
+    ): PantryEvaluation => ({ kind: 'unverifiable', coincidencias: [], mensaje, leyenda });
+
+    // ResultadoBusquedaProductoDto.Advertencia (EvaluacionAdvertenciaProductoDto) del backend.
+    const evaluation = product.advertencia;
+    if (!evaluation) {
+      // Sin evaluación del backend: con datos incompletos igual corresponde "No verificable".
+      return missingData ? unverifiable() : null;
+    }
+
+    const leyenda = evaluation.leyenda || LEYENDA_RN1;
+
+    switch (evaluation.estado) {
+      case EstadoVerificacionAlergenos.Incompatible:
+        return {
+          kind: 'incompatible',
+          coincidencias: evaluation.coincidencias ?? [],
+          mensaje: evaluation.mensaje || MSG_INCOMPATIBLE,
+          leyenda,
+        };
+      case EstadoVerificacionAlergenos.NoVerificable:
+        return unverifiable(evaluation.mensaje || MSG_UNVERIFIABLE, leyenda);
+      case EstadoVerificacionAlergenos.Seguro:
+        return missingData
+          ? unverifiable(MSG_UNVERIFIABLE, leyenda)
+          : {
+            kind: 'clear',
+            coincidencias: [],
+            mensaje: evaluation.mensaje || MSG_CLEAR,
+            leyenda,
+          };
+      case EstadoVerificacionAlergenos.AlertasDesactivadas:
+        return null;
+      default:
+        return missingData ? unverifiable(MSG_UNVERIFIABLE, leyenda) : null;
+    }
+  }
+
+  /**
+   * Reutiliza el Producto existente solo si hay código de barras para compararlo.
+   * Sin código no se puede deduplicar: se crea con el código faltante (null).
+   */
+  private resolveProducto(
+    barcode: string | null,
+    nombre: string,
+    marca: string
+  ): Observable<ProductoDto> {
+    if (!barcode) {
+      return this.productoService.create(
+        { codigoBarras: undefined, nombre, marca },
+        { skipHandleError: true }
+      );
+    }
+
+    return this.productoService
+      .getList({ maxResultCount: 1000, skipCount: 0 }, { skipHandleError: true })
+      .pipe(
+        switchMap(res => {
+          const existing = (res?.items || []).find(
+            p => (p.codigoBarras ?? '').trim() === barcode
+          );
+          if (existing?.id) {
+            return of(existing);
+          }
+          return this.productoService.create(
+            { codigoBarras: barcode, nombre, marca },
+            { skipHandleError: true }
+          );
+        })
+      );
+  }
 
   startAddToPantry(): void {
     if (!this.selectedProduct) return;
@@ -372,33 +481,13 @@ export class CatalogComponent implements OnInit, OnDestroy {
     this.addToPantrySuccess = false;
     this.isAddingToPantry = true;
 
-    const barcode = (this.selectedProduct.barcode || '').trim();
-    const nombre = this.hasValue(this.selectedProduct.nombre)
-      ? this.selectedProduct.nombre!.trim()
-      : 'Producto sin nombre';
-    const marca = this.hasValue(this.selectedProduct.marca)
-      ? this.selectedProduct.marca!.trim()
-      : 'No especificado';
+    const product = this.selectedProduct;
+    const barcode = this.normalizeBarcode(product.barcode);
+    const nombre = this.hasValue(product.nombre) ? product.nombre!.trim() : 'Producto sin nombre';
+    const marca = this.hasValue(product.marca) ? product.marca!.trim() : 'No especificado';
 
-    this.productoService
-      .getList({ maxResultCount: 1000, skipCount: 0 }, { skipHandleError: true })
+    this.resolveProducto(barcode, nombre, marca)
       .pipe(
-        switchMap(res => {
-          const existing = (res?.items || []).find(
-            p => (p.codigoBarras || '').trim() === barcode && barcode.length > 0
-          );
-          if (existing?.id) {
-            return of(existing);
-          }
-          return this.productoService.create(
-            {
-              codigoBarras: barcode || '0000000000000',
-              nombre,
-              marca,
-            },
-            { skipHandleError: true }
-          );
-        }),
         catchError(err => {
           this.isAddingToPantry = false;
           this.addToPantryError =
@@ -410,6 +499,7 @@ export class CatalogComponent implements OnInit, OnDestroy {
       .subscribe({
         next: (producto: ProductoDto) => {
           this.isAddingToPantry = false;
+          this.pantryEvaluation = this.buildPantryEvaluation(product);
           this.pantryForm.reset({
             productoId: producto.id,
             cantidad: 1,
@@ -429,6 +519,7 @@ export class CatalogComponent implements OnInit, OnDestroy {
   cancelAddToPantry(): void {
     this.isAddToPantryOpen = false;
     this.addToPantryError = null;
+    this.pantryEvaluation = null;
   }
 
   confirmAddToPantry(): void {
@@ -453,6 +544,7 @@ export class CatalogComponent implements OnInit, OnDestroy {
         this.isAddingToPantry = false;
         this.isAddToPantryOpen = false;
         this.addToPantrySuccess = true;
+        // pantryEvaluation se conserva: el resultado de RF-12 queda visible tras el alta.
         this.cdr.detectChanges();
       },
       error: () => {

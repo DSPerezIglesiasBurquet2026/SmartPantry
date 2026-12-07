@@ -35,10 +35,10 @@ public abstract class ProductoAppService_Persistencia_Tests<TStartupModule>
     }
 
     private static CreateProductoDto NuevoProducto(
-        string codigo = Codigo1, string nombre = "Yerba Mate", string marca = "Marca Uno") =>
+        string? codigo = Codigo1, string nombre = "Yerba Mate", string marca = "Marca Uno") =>
         new() { CodigoBarras = codigo, Nombre = nombre, Marca = marca };
 
-    private Task<ProductoDto> CrearAsync(string codigo, string nombre = "Producto") =>
+    private Task<ProductoDto> CrearAsync(string? codigo, string nombre = "Producto") =>
         _productoService.CreateAsync(NuevoProducto(codigo, nombre));
 
     // ---------- Guardar y recuperar ----------
@@ -119,6 +119,41 @@ public abstract class ProductoAppService_Persistencia_Tests<TStartupModule>
 
         // El segundo conserva su código original
         (await _productoService.GetAsync(segundo.Id)).CodigoBarras.ShouldBe(Codigo2);
+    }
+
+    [Fact]
+    public async Task RF08_Dos_productos_sin_codigo_de_barras_coexisten_y_no_colisionan()
+    {
+        var primero = await _productoService.CreateAsync(
+            NuevoProducto(null, "Mermelada Casera", "Feria Local"));
+        var segundo = await _productoService.CreateAsync(
+            NuevoProducto("   ", "Pan Artesanal", "Panadería Sur"));
+
+        primero.Id.ShouldNotBe(segundo.Id);
+        primero.CodigoBarras.ShouldBeNull();
+        segundo.CodigoBarras.ShouldBeNull();
+
+        var enBasePrimero = await WithUnitOfWorkAsync(() => _productoRepository.GetAsync(primero.Id));
+        var enBaseSegundo = await WithUnitOfWorkAsync(() => _productoRepository.GetAsync(segundo.Id));
+        enBasePrimero.CodigoBarras.ShouldBeNull();
+        enBaseSegundo.CodigoBarras.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task RF08_Actualizar_quitando_codigo_de_barras_guarda_null_y_permite_otro_sin_codigo()
+    {
+        await CrearAsync(null, "Sin Código Inicial");
+        var conCodigo = await CrearAsync(Codigo1, "Producto Editado");
+
+        await _productoService.UpdateAsync(conCodigo.Id, new CreateUpdateProductoDto
+        {
+            CodigoBarras = "  ",
+            Nombre = "Producto Editado",
+            Marca = "Marca Uno"
+        });
+
+        var actualizado = await _productoService.GetAsync(conCodigo.Id);
+        actualizado.CodigoBarras.ShouldBeNull();
     }
 
     // ---------- Resto del CRUD (cubre ProductoAppService) ----------

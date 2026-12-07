@@ -41,4 +41,27 @@ public class EfCoreProductoAppService_Persistencia_Tests
             repositorio.GetListAsync(p => p.CodigoBarras == codigo));
         conEseCodigo.Count.ShouldBe(1);
     }
+
+    [Fact]
+    public async Task RF08_El_indice_unico_filtrado_permite_multiples_productos_con_codigo_null()
+    {
+        var repositorio = GetRequiredService<IRepository<Producto, Guid>>();
+
+        var p1 = await WithUnitOfWorkAsync(async () =>
+            await repositorio.InsertAsync(
+                new Producto(Guid.NewGuid(), null, "Producto Sin Código 1", "Marca A"),
+                autoSave: true));
+
+        var p2 = await WithUnitOfWorkAsync(async () =>
+            await repositorio.InsertAsync(
+                new Producto(Guid.NewGuid(), "  ", "Producto Sin Código 2", "Marca B"),
+                autoSave: true));
+
+        p1.CodigoBarras.ShouldBeNull();
+        p2.CodigoBarras.ShouldBeNull();
+
+        var sinCodigo = await WithUnitOfWorkAsync(() =>
+            repositorio.GetListAsync(p => p.CodigoBarras == null));
+        sinCodigo.Count.ShouldBeGreaterThanOrEqualTo(2);
+    }
 }

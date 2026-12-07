@@ -122,8 +122,15 @@ public class ProductoAppService : SmartPantryAppService, IProductoAppService
         return _mapper.Map(producto);
     }
 
-    private async Task ValidarCodigoBarrasUnicoAsync(string codigoBarras, Guid idActual)
+    // RF-08: la unicidad aplica solo a códigos informados. Un producto sin código (null) no
+    // puede considerarse duplicado de otro sin código: no hay identificador con qué compararlo.
+    private async Task ValidarCodigoBarrasUnicoAsync(string? codigoBarras, Guid idActual)
     {
+        if (codigoBarras == null)
+        {
+            return;
+        }
+
         var existente = await _productoRepository.FindAsync(
             p => p.CodigoBarras == codigoBarras && p.Id != idActual);
 

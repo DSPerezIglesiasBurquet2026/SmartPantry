@@ -1,3 +1,4 @@
+// este archivo es SmartPantryDbContext.cs
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -123,18 +124,22 @@ public class SmartPantryDbContext :
             b.ConfigureByConvention(); // Configura auditorías e Id base de ABP
 
             // Mapeo de restricciones con las constantes del dominio
-            b.Property(x => x.CodigoBarras).IsRequired().HasMaxLength(ProductoConsts.MaxCodigoBarrasLength);
+            // CodigoBarras es opcional: NULL = el catálogo externo no informó código (no se inventa uno)
+            b.Property(x => x.CodigoBarras).HasMaxLength(ProductoConsts.MaxCodigoBarrasLength);
             b.Property(x => x.Nombre).IsRequired().HasMaxLength(ProductoConsts.MaxNombreLength);
             b.Property(x => x.Marca).IsRequired().HasMaxLength(ProductoConsts.MaxMarcaLength);
 
-            // Regla de negocio: El código de barras no se duplica en el sistema
-            b.HasIndex(x => x.CodigoBarras).IsUnique();
+            // Regla de negocio (RF-08): el código de barras informado no se duplica en el sistema.
+            // Índice filtrado: los productos sin código (NULL) pueden coexistir.
+            b.HasIndex(x => x.CodigoBarras)
+                .IsUnique()
+                .HasFilter("[CodigoBarras] IS NOT NULL");
         });
 
         // ... (código de builder.Entity<Producto>)
 
         // 👇 Mapeo para el TP-08: ItemDespensa y Advertencias
-        
+
         builder.Entity<ItemDespensa>(b =>
         {
             b.ToTable(SmartPantryConsts.DbTablePrefix + "ItemsDespensa", SmartPantryConsts.DbSchema);
