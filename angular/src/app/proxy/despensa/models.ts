@@ -1,25 +1,26 @@
 import type { AuditedEntityDto } from '@abp/ng.core';
-export interface ItemDespensaDto extends AuditedEntityDto<string> {
-  productoId?: string;
-  productoNombre?: string;
-  cantidad?: number;
-  unidad?: string;
-  fechaVencimiento?: string;
-  consumido: boolean;
-  nota?: string;
-}
 
 export interface CreateItemDespensaDto {
   productoId?: string;
-  cantidad?: number;
+  cantidad?: number | null;
+  unidad?: string | null;
+  fechaVencimiento?: string | null;
+  nota?: string | null;
+}
+
+export interface ItemDespensaDto extends AuditedEntityDto<string> {
+  productoId?: string;
+  productoNombre?: string;
+  cantidad?: number | null;
   unidad?: string;
-  fechaVencimiento?: string;
-  nota?: string;
+  fechaVencimiento?: string | null;
+  consumido?: boolean;
+  nota?: string | null;
 }
 
 export interface UpdateItemDespensaDto {
-  cantidad?: number;
+  cantidad?: number | null;
   unidad?: string;
-  fechaVencimiento?: string;
-  nota?: string;
+  fechaVencimiento?: string | null;
+  nota?: string | null;
 }

@@ -400,7 +400,6 @@ namespace SmartPantry.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("CodigoBarras")
-                        .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
@@ -459,7 +458,8 @@ namespace SmartPantry.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CodigoBarras")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[CodigoBarras] IS NOT NULL");
 
                     b.ToTable("AppProductos", (string)null);
                 });

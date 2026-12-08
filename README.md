@@ -96,7 +96,7 @@ La cadena de conexión `ConnectionStrings:Default` apunta por defecto a LocalDB 
    ```bash
    dotnet run --project ./src/SmartPantry.DbMigrator --configuration Release
    ```
-   Esto crea la base de datos en SQL Server, aplica las 8 migraciones acumuladas y siembra el usuario administrador de ABP junto con los datos iniciales de prueba de despensa (`DespensaDataSeedContributor`).
+   Esto crea la base de datos en SQL Server, aplica las 9 migraciones acumuladas y siembra el usuario administrador de ABP junto con los datos iniciales de prueba de despensa (`DespensaDataSeedContributor`).
 
 
 4. **Levantar la API backend (`HttpApi.Host`):**
@@ -156,15 +156,15 @@ La cadena de conexión `ConnectionStrings:Default` apunta por defecto a LocalDB 
 #### Resultados verificados (última ejecución en rama de entrega)
 
 
-- **Tests Backend:** `110/110` aprobados (`0` fallidos):
+- **Tests Backend:** `113/113` aprobados (`0` fallidos):
   - `SmartPantry.Domain.Tests`: `15/15`
   - `SmartPantry.HttpApi.Host.Tests`: `18/18`
   - `SmartPantry.Application.Tests`: `33/33`
-  - `SmartPantry.EntityFrameworkCore.Tests`: `44/44`
+  - `SmartPantry.EntityFrameworkCore.Tests`: `47/47`
 - **Cobertura de líneas consolidada (`CodeCoverage.runsettings`):**
-  - `SmartPantry.Domain`: `201 / 201` (**100%**)
-  - `SmartPantry.Application`: `358 / 496` (**72,18%**)
-  - **TOTAL consolidado:** `559 / 697` (**80,2%** — supera el mínimo de 70%)
+  - `SmartPantry.Domain`: `205 / 205` (**100%**)
+  - `SmartPantry.Application`: `360 / 498` (**72,29%**)
+  - **TOTAL consolidado:** `565 / 703` (**80,37%** — supera el mínimo de 70%)
 
 
 ### Frontend (Angular + Vitest)
@@ -178,7 +178,7 @@ yarn test --watch=false
 
 
 - **Build Angular (`yarn build`):** Exitoso (`0` errores).
-- **Tests Unitarios (`yarn test --watch=false`):** `6` archivos de prueba, `42/42` tests aprobados.
+- **Tests Unitarios (`yarn test --watch=false`):** `6` archivos de prueba, `59/59` tests aprobados.
 
 
 ---
@@ -213,7 +213,7 @@ La dependencia externa está encapsulada detrás de `IExternalProductCatalogClie
 
 - `src/SmartPantry.Domain`: Entidades y agregados (`Producto`, `ItemDespensa`, `AdvertenciaVencimiento`, `PreferenciaUsuario`, `RegistroLlamadaExterna`), servicios de dominio (`ProcesadorVencimientosManager`, `ComparadorPreferenciasDomainService`) y seeders.
 - `src/SmartPantry.Application` y `Application.Contracts`: Casos de uso (`ProductoAppService`, `ItemDespensaAppService`, `PreferenciaUsuarioAppService`, `MetricaIntegracionExternaAppService`), `VencimientosWorker`, contratos e interfaces externas.
-- `src/SmartPantry.EntityFrameworkCore`: `SmartPantryDbContext`, configuraciones Fluent API, índices únicos y 8 migraciones EF Core versionadas.
+- `src/SmartPantry.EntityFrameworkCore`: `SmartPantryDbContext`, configuraciones Fluent API, índices únicos y 9 migraciones EF Core versionadas.
 - `src/SmartPantry.HttpApi.Host`: Exposición HTTP/Swagger/OpenIddict, `OpenFoodFactsProductCatalogClient`, telemetría HTTP y worker en segundo plano.
 - `src/SmartPantry.DbMigrator`: Consola de migraciones y seed inicial para SQL Server.
 - `angular`: SPA Angular con las vistas `/`, `/pantry`, `/catalog`, `/preferences` y `/admin/metrics` consumiendo proxies generados de ABP.

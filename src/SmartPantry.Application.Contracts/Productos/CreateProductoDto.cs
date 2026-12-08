@@ -4,9 +4,12 @@ namespace SmartPantry.Productos;
 
 public class CreateProductoDto
 {
-    [Required]
+    /// <summary>
+    /// Opcional: si el catálogo externo no informa código de barras se envía null.
+    /// Nunca se debe enviar un código ficticio.
+    /// </summary>
     [StringLength(ProductoConsts.MaxCodigoBarrasLength)]
-    public string CodigoBarras { get; set; }
+    public string? CodigoBarras { get; set; }
 
     [Required]
     [StringLength(ProductoConsts.MaxNombreLength)]
@@ -16,3 +19,4 @@ public class CreateProductoDto
     [StringLength(ProductoConsts.MaxMarcaLength)]
     public string Marca { get; set; }
 }
+
