@@ -8,9 +8,11 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Logging;
 using SmartPantry.ClientesExternos;
+using SmartPantry.Permissions;
 using SmartPantry.Preferencias;
 using Volo.Abp;
 using Volo.Abp.Application.Dtos;
+using Volo.Abp.Authorization;
 using Volo.Abp.Domain.Repositories;
 
 namespace SmartPantry.Productos;
@@ -147,8 +149,14 @@ public class ProductoAppService : SmartPantryAppService, IProductoAppService
         return _mapper.Map(producto);
     }
 
+    [Authorize(SmartPantryPermissions.Admin)]
+
     public async Task<ProductoDto> UpdateAsync(Guid id, CreateUpdateProductoDto input)
+
     {
+
+        VerificarPermisoAdmin();
+
         var producto = await _productoRepository.GetAsync(id);
         producto.SetCodigoBarras(input.CodigoBarras);
         producto.SetNombre(input.Nombre);
@@ -160,9 +168,23 @@ public class ProductoAppService : SmartPantryAppService, IProductoAppService
         return _mapper.Map(producto);
     }
 
+    [Authorize(SmartPantryPermissions.Admin)]
+
     public async Task DeleteAsync(Guid id)
+
     {
+
+        VerificarPermisoAdmin();
+
         await _productoRepository.DeleteAsync(id);
+    }
+
+    private void VerificarPermisoAdmin()
+    {
+        if (!CurrentUser.IsInRole("admin"))
+        {
+            throw new AbpAuthorizationException("Acceso denegado: se requiere permiso de administrador.");
+        }
     }
 
     public async Task<PagedResultDto<ProductoDto>> GetListAsync(PagedAndSortedResultRequestDto input)

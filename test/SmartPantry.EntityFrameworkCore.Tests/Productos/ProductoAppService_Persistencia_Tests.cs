@@ -1,12 +1,15 @@
 using System;
 using System.Linq;
+using System.Security.Claims;
 using System.Threading.Tasks;
 using Shouldly;
 using Volo.Abp;
 using Volo.Abp.Application.Dtos;
+using Volo.Abp.Authorization;
 using Volo.Abp.Domain.Entities;
 using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Modularity;
+using Volo.Abp.Security.Claims;
 using Xunit;
 
 namespace SmartPantry.Productos;
@@ -22,6 +25,7 @@ public abstract class ProductoAppService_Persistencia_Tests<TStartupModule>
 {
     private readonly IProductoAppService _productoService;
     private readonly IRepository<Producto, Guid> _productoRepository;
+    private readonly ICurrentPrincipalAccessor _currentPrincipalAccessor;
 
     // Códigos de prueba (no colisionan con los seeders)
     private const string Codigo1 = "7791234567890";
@@ -32,6 +36,7 @@ public abstract class ProductoAppService_Persistencia_Tests<TStartupModule>
     {
         _productoService = GetRequiredService<IProductoAppService>();
         _productoRepository = GetRequiredService<IRepository<Producto, Guid>>();
+        _currentPrincipalAccessor = GetRequiredService<ICurrentPrincipalAccessor>();
     }
 
     private static CreateProductoDto NuevoProducto(
@@ -80,6 +85,8 @@ public abstract class ProductoAppService_Persistencia_Tests<TStartupModule>
     {
         await CrearAsync(Codigo1, "Primero");
 
+        using var _ = ComoAdmin();
+
         var ex = await Should.ThrowAsync<BusinessException>(async () =>
             await _productoService.CreateAsync(NuevoProducto(Codigo1, "Segundo", "Otra marca")));
 
@@ -106,6 +113,8 @@ public abstract class ProductoAppService_Persistencia_Tests<TStartupModule>
     {
         await CrearAsync(Codigo1, "Primero");
         var segundo = await CrearAsync(Codigo2, "Segundo");
+
+        using var _ = ComoAdmin();
 
         var ex = await Should.ThrowAsync<BusinessException>(async () =>
             await _productoService.UpdateAsync(segundo.Id, new CreateUpdateProductoDto
@@ -145,12 +154,16 @@ public abstract class ProductoAppService_Persistencia_Tests<TStartupModule>
         await CrearAsync(null, "Sin Código Inicial");
         var conCodigo = await CrearAsync(Codigo1, "Producto Editado");
 
-        await _productoService.UpdateAsync(conCodigo.Id, new CreateUpdateProductoDto
+        using (ComoAdmin())
+        {
+            await _productoService.UpdateAsync(conCodigo.Id, new CreateUpdateProductoDto
         {
             CodigoBarras = "  ",
             Nombre = "Producto Editado",
             Marca = "Marca Uno"
         });
+
+        }
 
         var actualizado = await _productoService.GetAsync(conCodigo.Id);
         actualizado.CodigoBarras.ShouldBeNull();
@@ -163,12 +176,16 @@ public abstract class ProductoAppService_Persistencia_Tests<TStartupModule>
     {
         var creado = await CrearAsync(Codigo1, "Antes");
 
-        await _productoService.UpdateAsync(creado.Id, new CreateUpdateProductoDto
+        using (ComoAdmin())
+        {
+            await _productoService.UpdateAsync(creado.Id, new CreateUpdateProductoDto
         {
             CodigoBarras = Codigo1,   // mismo código: no cuenta como duplicado
             Nombre = "Después",
             Marca = "Marca Nueva"
         });
+
+        }
 
         var actualizado = await _productoService.GetAsync(creado.Id);
         actualizado.Nombre.ShouldBe("Después");
@@ -181,7 +198,10 @@ public abstract class ProductoAppService_Persistencia_Tests<TStartupModule>
     {
         var creado = await CrearAsync(Codigo1);
 
-        await _productoService.DeleteAsync(creado.Id);
+        using (ComoAdmin())
+        {
+            await _productoService.DeleteAsync(creado.Id);
+        }
 
         await Should.ThrowAsync<EntityNotFoundException>(async () =>
             await _productoService.GetAsync(creado.Id));
@@ -213,5 +233,82 @@ public abstract class ProductoAppService_Persistencia_Tests<TStartupModule>
             MaxResultCount = 1
         });
         primeraPagina.Items.Count.ShouldBe(1);
+    }
+
+    private IDisposable ComoAdmin() =>
+        _currentPrincipalAccessor.Change(new ClaimsPrincipal(new ClaimsIdentity(new[]
+        {
+            new Claim(AbpClaimTypes.UserId, Guid.NewGuid().ToString()),
+            new Claim(AbpClaimTypes.UserName, "admin"),
+            new Claim(AbpClaimTypes.Role, "admin")
+        }, "TestAuth")));
+
+    private IDisposable ComoUsuarioComun() =>
+        _currentPrincipalAccessor.Change(new ClaimsPrincipal(new ClaimsIdentity(new[]
+        {
+            new Claim(AbpClaimTypes.UserId, Guid.NewGuid().ToString()),
+            new Claim(AbpClaimTypes.UserName, "usuario.regular"),
+            new Claim(AbpClaimTypes.Role, "user")
+        }, "TestAuth")));
+
+    [Fact]
+    public async Task RF04_UpdateAsync_UsuarioComunSinPermiso_DebeLanzarAbpAuthorizationException_YNoModificar()
+    {
+        var creado = await CrearAsync(Codigo1, "Producto Original");
+        using (ComoUsuarioComun())
+        {
+            await Should.ThrowAsync<AbpAuthorizationException>(async () =>
+                await _productoService.UpdateAsync(creado.Id, new CreateUpdateProductoDto
+                {
+                    CodigoBarras = Codigo1, Nombre = "Nombre Alterado", Marca = "Marca Alterada"
+                }));
+        }
+        var enBase = await _productoService.GetAsync(creado.Id);
+        enBase.Nombre.ShouldBe("Producto Original");
+    }
+
+    [Fact]
+    public async Task RF04_DeleteAsync_UsuarioComunSinPermiso_DebeLanzarAbpAuthorizationException_YNoEliminar()
+    {
+        var creado = await CrearAsync(Codigo1, "Producto Protegido");
+        using (ComoUsuarioComun())
+        {
+            await Should.ThrowAsync<AbpAuthorizationException>(async () =>
+                await _productoService.DeleteAsync(creado.Id));
+        }
+        (await _productoService.GetAsync(creado.Id)).Nombre.ShouldBe("Producto Protegido");
+    }
+
+    [Fact]
+    public async Task RF04_UpdateAsync_Y_DeleteAsync_Anonimo_DebeLanzarAbpAuthorizationException()
+    {
+        var creado = await CrearAsync(Codigo1, "Producto Anonimo Test");
+        using (_currentPrincipalAccessor.Change(new ClaimsPrincipal(new ClaimsIdentity())))
+        {
+            await Should.ThrowAsync<AbpAuthorizationException>(async () =>
+                await _productoService.UpdateAsync(creado.Id, new CreateUpdateProductoDto
+                {
+                    CodigoBarras = Codigo1, Nombre = "Cambio Anonimo", Marca = "Marca"
+                }));
+            await Should.ThrowAsync<AbpAuthorizationException>(async () =>
+                await _productoService.DeleteAsync(creado.Id));
+        }
+        (await _productoService.GetAsync(creado.Id)).Nombre.ShouldBe("Producto Anonimo Test");
+    }
+
+    [Fact]
+    public async Task RF04_Admin_PuedeActualizarYEliminarProducto()
+    {
+        var creado = await CrearAsync(Codigo1, "Producto Admin");
+        using (ComoAdmin())
+        {
+            var actualizado = await _productoService.UpdateAsync(creado.Id, new CreateUpdateProductoDto
+            {
+                CodigoBarras = Codigo1, Nombre = "Producto Editado Por Admin", Marca = "Marca Admin"
+            });
+            actualizado.Nombre.ShouldBe("Producto Editado Por Admin");
+            await _productoService.DeleteAsync(creado.Id);
+        }
+        await Should.ThrowAsync<EntityNotFoundException>(async () => await _productoService.GetAsync(creado.Id));
     }
 }
