@@ -1,50 +1,46 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Net.Http;
-using System.Security.Cryptography.X509Certificates;
-using Microsoft.AspNetCore.Authentication;
+using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Cors;
+using Microsoft.AspNetCore.Extensions.DependencyInjection;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.AspNetCore.Extensions.DependencyInjection;
-using OpenIddict.Validation.AspNetCore;
-using OpenIddict.Server.AspNetCore;
-using SmartPantry.EntityFrameworkCore;
-using SmartPantry.MultiTenancy;
-using SmartPantry.HealthChecks;
-using SmartPantry.ClientesExternos;
 using Microsoft.OpenApi;
+using OpenIddict.Server.AspNetCore;
+using OpenIddict.Validation.AspNetCore;
+using SmartPantry.ClientesExternos;
+using SmartPantry.EntityFrameworkCore;
+using SmartPantry.HealthChecks;
+using SmartPantry.Metricas;
+using SmartPantry.MultiTenancy;
+using SmartPantry.Workers;
 using Volo.Abp;
-using Volo.Abp.Studio;
 using Volo.Abp.Account;
 using Volo.Abp.Account.Web;
 using Volo.Abp.AspNetCore.MultiTenancy;
 using Volo.Abp.AspNetCore.Mvc;
-using Volo.Abp.Autofac;
-using Volo.Abp.Localization;
-using Volo.Abp.Modularity;
-using Volo.Abp.UI.Navigation.Urls;
-using Volo.Abp.VirtualFileSystem;
 using Volo.Abp.AspNetCore.Mvc.UI.Bundling;
-using Volo.Abp.AspNetCore.Mvc.UI.Theme.Shared;
 using Volo.Abp.AspNetCore.Mvc.UI.Theme.LeptonXLite;
 using Volo.Abp.AspNetCore.Mvc.UI.Theme.LeptonXLite.Bundling;
-using Microsoft.AspNetCore.Hosting;
+using Volo.Abp.AspNetCore.Mvc.UI.Theme.Shared;
 using Volo.Abp.AspNetCore.Serilog;
-using Volo.Abp.Identity;
+using Volo.Abp.Autofac;
+using Volo.Abp.BackgroundWorkers;
+using Volo.Abp.Modularity;
 using Volo.Abp.OpenIddict;
-using Volo.Abp.Swashbuckle;
-using Volo.Abp.Studio.Client.AspNetCore;
 using Volo.Abp.Security.Claims;
-using Volo.Abp.BackgroundWorkers; 
-using SmartPantry.Workers;
-using System.Threading.Tasks;
-using SmartPantry.Metricas;
+using Volo.Abp.Security.Encryption;
+using Volo.Abp.Studio;
+using Volo.Abp.Studio.Client.AspNetCore;
+using Volo.Abp.Swashbuckle;
+using Volo.Abp.UI.Navigation.Urls;
+using Volo.Abp.VirtualFileSystem;
+
 namespace SmartPantry;
 
 [DependsOn(
@@ -66,6 +62,15 @@ public class SmartPantryHttpApiHostModule : AbpModule
         var hostingEnvironment = context.Services.GetHostingEnvironment();
         var configuration = context.Services.GetConfiguration();
 
+        var defaultPassPhrase = configuration["StringEncryption:DefaultPassPhrase"];
+        if (!string.IsNullOrWhiteSpace(defaultPassPhrase))
+        {
+            PreConfigure<AbpStringEncryptionOptions>(options =>
+            {
+                options.DefaultPassPhrase = defaultPassPhrase;
+            });
+        }
+
         PreConfigure<OpenIddictBuilder>(builder =>
         {
             builder.AddValidation(options =>
@@ -78,6 +83,14 @@ public class SmartPantryHttpApiHostModule : AbpModule
 
         if (!hostingEnvironment.IsDevelopment())
         {
+            var certificatePassPhrase = configuration["AuthServer:CertificatePassPhrase"];
+            if (string.IsNullOrWhiteSpace(certificatePassPhrase))
+            {
+                throw new InvalidOperationException(
+                    "La clave 'AuthServer:CertificatePassPhrase' no está configurada para entornos fuera de Development. " +
+                    "Configúrela mediante User Secrets o la variable de entorno 'AuthServer__CertificatePassPhrase'.");
+            }
+
             PreConfigure<AbpOpenIddictAspNetCoreOptions>(options =>
             {
                 options.AddDevelopmentEncryptionAndSigningCertificate = false;
@@ -85,7 +98,7 @@ public class SmartPantryHttpApiHostModule : AbpModule
 
             PreConfigure<OpenIddictServerBuilder>(serverBuilder =>
             {
-                serverBuilder.AddProductionEncryptionAndSigningCertificate("openiddict.pfx", configuration["AuthServer:CertificatePassPhrase"]!);
+                serverBuilder.AddProductionEncryptionAndSigningCertificate("openiddict.pfx", certificatePassPhrase);
                 serverBuilder.SetIssuer(new Uri(configuration["AuthServer:Authority"]!));
             });
         }
