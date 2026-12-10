@@ -1,0 +1,118 @@
+<div class="smartpantry-dashboard py-2">
+  <!-- Hero / Encabezado principal -->
+  <div class="card border-0 shadow-sm mb-4 hero-card">
+    <div class="card-body p-4 p-md-5">
+      <div class="row align-items-center g-4">
+        <div class="col-lg-8">
+          <span class="badge bg-primary-subtle text-primary mb-2 px-3 py-2 rounded-pill">
+            <i class="fas fa-leaf me-1"></i>
+            {{ '::AppName' | abpLocalization }}
+          </span>
+
+          @if (hasLoggedIn && currentUserName) {
+          <h1 class="display-6 fw-bold mb-2">
+            {{ '::Home:WelcomeUser' | abpLocalization }} {{ currentUserName }}
+          </h1>
+          } @else {
+          <h1 class="display-6 fw-bold mb-2">
+            {{ '::Home:DashboardTitle' | abpLocalization }}
+          </h1>
+          }
+
+          <p class="lead text-muted mb-0">
+            {{ '::Home:DashboardSubtitle' | abpLocalization }}
+          </p>
+        </div>
+
+        <div class="col-lg-4 text-lg-end">
+          @if (!hasLoggedIn) {
+          <button type="button" class="btn btn-primary btn-lg px-4" (click)="login()">
+            <i class="fa-solid fa-right-to-bracket me-2"></i>
+            <span>{{ 'AbpAccount::Login' | abpLocalization }}</span>
+          </button>
+          } @else {
+          <a routerLink="/pantry" class="btn btn-primary btn-lg px-4">
+            <i class="fas fa-box-open me-2"></i>
+            <span>{{ '::Home:PantryCta' | abpLocalization }}</span>
+          </a>
+          }
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Banner Ético y Legal Obligatorio (RN-1 y RNF Ética y datos) -->
+  <div class="alert alert-info border-start border-4 border-info shadow-sm mb-4 ethical-banner" role="alert">
+    <div class="d-flex align-items-start gap-3">
+      <i class="fas fa-shield-alt fa-lg text-info mt-1 flex-shrink-0"></i>
+      <div>
+        <h2 class="h6 fw-bold mb-1">
+          {{ '::Home:EthicalTitle' | abpLocalization }}
+        </h2>
+        <p class="mb-0 small">
+          {{ '::Home:EthicalDisclaimer' | abpLocalization }}
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tarjetas de Acceso Rápido -->
+  <div class="row g-4">
+    <!-- 1. Mi Despensa -->
+    <div class="col-12 col-md-6 col-xl-4">
+      <div class="card h-100 border-0 shadow-sm quick-access-card">
+        <div class="card-body d-flex flex-column p-4">
+          <div class="icon-box bg-primary-subtle text-primary mb-3">
+            <i class="fas fa-box-open fa-lg"></i>
+          </div>
+          <h3 class="h5 fw-bold mb-2">{{ '::Menu:Pantry' | abpLocalization }}</h3>
+          <p class="text-muted flex-grow-1 mb-4">
+            {{ '::Home:PantryDescription' | abpLocalization }}
+          </p>
+          <a id="link-pantry" routerLink="/pantry" class="btn btn-outline-primary w-100">
+            <i class="fas fa-arrow-right me-1"></i>
+            {{ '::Home:PantryCta' | abpLocalization }}
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. Catálogo de Alimentos -->
+    <div class="col-12 col-md-6 col-xl-4">
+      <div class="card h-100 border-0 shadow-sm quick-access-card">
+        <div class="card-body d-flex flex-column p-4">
+          <div class="icon-box bg-success-subtle text-success mb-3">
+            <i class="fas fa-search fa-lg"></i>
+          </div>
+          <h3 class="h5 fw-bold mb-2">{{ '::Menu:Catalog' | abpLocalization }}</h3>
+          <p class="text-muted flex-grow-1 mb-4">
+            {{ '::Home:CatalogDescription' | abpLocalization }}
+          </p>
+          <a id="link-catalog" routerLink="/catalog" class="btn btn-outline-success w-100">
+            <i class="fas fa-arrow-right me-1"></i>
+            {{ '::Home:CatalogCta' | abpLocalization }}
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. Perfil Nutricional / Preferencias -->
+    <div class="col-12 col-md-6 col-xl-4">
+      <div class="card h-100 border-0 shadow-sm quick-access-card">
+        <div class="card-body d-flex flex-column p-4">
+          <div class="icon-box bg-warning-subtle text-warning mb-3">
+            <i class="fas fa-heartbeat fa-lg"></i>
+          </div>
+          <h3 class="h5 fw-bold mb-2">{{ '::Menu:Preferences' | abpLocalization }}</h3>
+          <p class="text-muted flex-grow-1 mb-4">
+            {{ '::Home:PreferencesDescription' | abpLocalization }}
+          </p>
+          <a id="link-preferences" routerLink="/preferences" class="btn btn-outline-warning text-dark w-100">
+            <i class="fas fa-arrow-right me-1"></i>
+            {{ '::Home:PreferencesCta' | abpLocalization }}
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

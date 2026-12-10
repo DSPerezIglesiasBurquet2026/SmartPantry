@@ -1,0 +1,458 @@
+<div class="container-fluid py-3">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+      <h2 class="mb-1">Catálogo de Alimentos</h2>
+      <p class="text-muted mb-0">
+        Buscá productos por código de barras o por texto libre en Open Food Facts.
+      </p>
+    </div>
+  </div>
+
+  <!-- Pestañas de búsqueda dual (RF-05 y RF-06) -->
+  <div class="card shadow-sm mb-4">
+    <div class="card-header bg-white pb-0 border-bottom">
+      <ul class="nav nav-tabs card-header-tabs" role="tablist">
+        <li class="nav-item" role="presentation">
+          <button type="button"
+                  class="nav-link"
+                  [class.active]="searchMode === 'barcode'"
+                  data-testid="tab-barcode"
+                  (click)="setMode('barcode')">
+            <i class="fa fa-barcode me-1"></i> Por Código de Barras
+          </button>
+        </li>
+        <li class="nav-item" role="presentation">
+          <button type="button"
+                  class="nav-link"
+                  [class.active]="searchMode === 'text'"
+                  data-testid="tab-text"
+                  (click)="setMode('text')">
+            <i class="fa fa-search me-1"></i> Por Texto Libre
+          </button>
+        </li>
+      </ul>
+    </div>
+
+    <div class="card-body">
+      <!-- Modo 1: Búsqueda por código de barras -->
+      <form *ngIf="searchMode === 'barcode'"
+            (ngSubmit)="searchByBarcode()"
+            class="row g-2 align-items-start">
+        <div class="col-12 col-md-8 col-lg-6">
+          <label for="barcodeInput" class="form-label visually-hidden">Código de barras</label>
+          <input id="barcodeInput"
+                 name="barcodeInput"
+                 type="text"
+                 inputmode="numeric"
+                 class="form-control"
+                 placeholder="Ej: 7790895000997 (entre 3 y 18 dígitos)"
+                 [(ngModel)]="barcodeQuery"
+                 [class.is-invalid]="!!barcodeValidationError"
+                 data-testid="barcode-input" />
+          <div *ngIf="barcodeValidationError" class="invalid-feedback d-block" data-testid="barcode-validation-error">
+            {{ barcodeValidationError }}
+          </div>
+        </div>
+        <div class="col-12 col-md-auto">
+          <button type="submit"
+                  class="btn btn-primary w-100"
+                  [disabled]="isLoading"
+                  data-testid="barcode-submit">
+            <i class="fa fa-search me-1"></i> Buscar
+          </button>
+        </div>
+      </form>
+
+      <!-- Modo 2: Búsqueda por texto libre -->
+      <form *ngIf="searchMode === 'text'"
+            (ngSubmit)="searchByText(true)"
+            class="row g-2 align-items-start">
+        <div class="col-12 col-md-8 col-lg-6">
+          <label for="textInput" class="form-label visually-hidden">Buscar producto</label>
+          <input id="textInput"
+                 name="textInput"
+                 type="text"
+                 class="form-control"
+                 placeholder="Nombre, marca o categoría (ej: galletitas, leche, yerba)..."
+                 [ngModel]="textQuery"
+                 (ngModelChange)="onTextQueryInput($event)"
+                 [class.is-invalid]="!!textValidationError"
+                 data-testid="text-input" />
+          <div *ngIf="textValidationError" class="invalid-feedback d-block" data-testid="text-validation-error">
+            {{ textValidationError }}
+          </div>
+        </div>
+        <div class="col-12 col-md-auto">
+          <button type="submit"
+                  class="btn btn-primary w-100"
+                  [disabled]="isLoading"
+                  data-testid="text-submit">
+            <i class="fa fa-search me-1"></i> Buscar
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Estado 1: Cargando -->
+  <div *ngIf="isLoading" class="text-center py-5" data-testid="loading-state">
+    <div class="spinner-border text-primary" role="status">
+      <span class="visually-hidden">Buscando productos...</span>
+    </div>
+    <p class="text-muted mt-2 mb-0">Consultando Open Food Facts...</p>
+  </div>
+
+  <!-- Estado 4: Error (429 / 503 / Genérico) -->
+  <div *ngIf="!isLoading && errorType"
+       class="alert d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3"
+       [ngClass]="{
+      'alert-warning': errorType === 'rate_limit',
+      'alert-danger': errorType === 'service_unavailable' || errorType === 'generic'
+    }"
+       role="alert"
+       data-testid="error-alert">
+    <div>
+      <strong class="d-block">
+        <ng-container [ngSwitch]="errorType">
+          <span *ngSwitchCase="'rate_limit'">Límite de solicitudes alcanzado (HTTP 429)</span>
+          <span *ngSwitchCase="'service_unavailable'">Servicio no disponible (HTTP 503)</span>
+          <span *ngSwitchDefault>Error de conexión</span>
+        </ng-container>
+      </strong>
+      <span>{{ errorMessage }}</span>
+    </div>
+    <button type="button"
+            class="btn btn-outline-dark btn-sm"
+            data-testid="retry-button"
+            (click)="retry()">
+      <i class="fa fa-rotate-right me-1"></i> Reintentar
+    </button>
+  </div>
+
+  <!-- Estado 3: Vacío -->
+  <div *ngIf="!isLoading && !errorType && hasSearched && results.length === 0"
+       class="card border-0 bg-light text-center py-5"
+       data-testid="empty-state">
+    <div class="card-body">
+      <i class="fa fa-box-open fa-2x text-muted mb-3"></i>
+      <h5>No se encontraron productos</h5>
+      <p class="text-muted mb-0">
+        Probá con otro código de barras o cambiá los términos de búsqueda.
+      </p>
+    </div>
+  </div>
+
+  <!-- Estado 2: Grilla de Resultados -->
+  <div *ngIf="!isLoading && !errorType && results.length > 0" data-testid="results-grid">
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-xl-4 g-3">
+      <div class="col" *ngFor="let product of results">
+        <div class="card h-100 shadow-sm product-card" data-testid="product-card">
+          <div class="product-thumb-wrapper bg-light d-flex align-items-center justify-content-center">
+            <img *ngIf="hasValue(product.imagenUrl); else noThumbTpl"
+                 [src]="product.imagenUrl"
+                 [alt]="product.nombre || 'Producto'"
+                 class="product-thumb" />
+            <ng-template #noThumbTpl>
+              <div class="text-muted text-center p-3">
+                <i class="fa fa-image fa-2x mb-1 d-block"></i>
+                <small class="fst-italic">Sin imagen</small>
+              </div>
+            </ng-template>
+          </div>
+
+          <div class="card-body d-flex flex-column">
+            <h6 class="card-title mb-1">
+              <ng-container *ngIf="hasValue(product.nombre); else noNameCard">
+                {{ product.nombre }}
+              </ng-container>
+              <ng-template #noNameCard>
+                <span class="text-muted fst-italic">No especificado</span>
+              </ng-template>
+            </h6>
+
+            <p class="card-text small mb-2">
+              <ng-container *ngIf="hasValue(product.marca); else noBrandCard">
+                <span class="text-secondary">{{ product.marca }}</span>
+              </ng-container>
+              <ng-template #noBrandCard>
+                <span class="text-muted fst-italic">No especificado</span>
+              </ng-template>
+            </p>
+
+            <!-- Badges Nutri-Score y NOVA -->
+            <div class="d-flex flex-wrap gap-2 mt-auto mb-3">
+              <span class="badge nutri-badge"
+                    [ngClass]="getNutriScoreClass(product.nutriScore)">
+                Nutri-Score: {{ hasValue(product.nutriScore) ? (product.nutriScore | uppercase) : 'N/D' }}
+              </span>
+              <span class="badge nova-badge"
+                    [ngClass]="getNovaClass(product.novaGroup)">
+                NOVA: {{ hasValue(product.novaGroup) ? product.novaGroup : 'N/D' }}
+              </span>
+            </div>
+
+            <button type="button"
+                    class="btn btn-outline-primary btn-sm w-100"
+                    data-testid="view-detail-button"
+                    (click)="openDetail(product)">
+              Ver detalle
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Paginación (sólo en modo texto cuando supera una página) -->
+    <div *ngIf="searchMode === 'text' && totalCount > pageSize"
+         class="d-flex justify-content-center mt-4">
+      <ngb-pagination [collectionSize]="totalCount"
+                      [(page)]="page"
+                      [pageSize]="pageSize"
+                      [maxSize]="5"
+                      [rotate]="true"
+                      [boundaryLinks]="true"
+                      (pageChange)="onPageChange($event)"></ngb-pagination>
+    </div>
+  </div>
+</div>
+
+<!-- Modal de Detalle Completo de Producto (RF-07, RF-09, RN-1) -->
+<div *ngIf="isDetailModalOpen && selectedProduct"
+     class="modal fade show d-block catalog-modal-backdrop"
+     tabindex="-1"
+     role="dialog"
+     aria-modal="true"
+     data-testid="detail-modal">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Detalle del Producto</h5>
+        <button type="button"
+                class="btn-close"
+                aria-label="Cerrar"
+                data-testid="close-detail-button"
+                (click)="closeDetail()"></button>
+      </div>
+
+      <div class="modal-body">
+        <div class="row g-4">
+          <!-- Imagen de alta resolución -->
+          <div class="col-12 col-md-4 text-center">
+            <div class="border rounded p-2 bg-light d-flex align-items-center justify-content-center detail-image-box">
+              <img *ngIf="hasValue(selectedProduct.imagenUrl); else detailNoImage"
+                   [src]="selectedProduct.imagenUrl"
+                   [alt]="selectedProduct.nombre || 'Imagen del producto'"
+                   class="img-fluid rounded detail-image" />
+              <ng-template #detailNoImage>
+                <div class="text-muted py-4">
+                  <i class="fa fa-image fa-3x mb-2 d-block"></i>
+                  <span class="text-muted fst-italic">No especificado</span>
+                </div>
+              </ng-template>
+            </div>
+          </div>
+
+          <!-- Información principal -->
+          <div class="col-12 col-md-8">
+            <h4 class="mb-1" data-testid="detail-nombre">
+              <ng-container *ngIf="hasValue(selectedProduct.nombre); else noNameDetail">
+                {{ selectedProduct.nombre }}
+              </ng-container>
+              <ng-template #noNameDetail>
+                <span class="text-muted fst-italic">No especificado</span>
+              </ng-template>
+            </h4>
+
+            <p class="mb-2" data-testid="detail-marca">
+              <strong>Marca: </strong>
+              <ng-container *ngIf="hasValue(selectedProduct.marca); else noBrandDetail">
+                {{ selectedProduct.marca }}
+              </ng-container>
+              <ng-template #noBrandDetail>
+                <span class="text-muted fst-italic">No especificado</span>
+              </ng-template>
+            </p>
+
+            <p class="mb-3 small text-muted" *ngIf="hasValue(selectedProduct.barcode)">
+              Código de barras: <code>{{ selectedProduct.barcode }}</code>
+            </p>
+
+            <!-- Badges Nutri-Score y NOVA -->
+            <div class="d-flex flex-wrap gap-2 mb-3">
+              <span class="badge fs-6 nutri-badge"
+                    [ngClass]="getNutriScoreClass(selectedProduct.nutriScore)"
+                    data-testid="detail-nutriscore">
+                Nutri-Score:
+                <ng-container *ngIf="hasValue(selectedProduct.nutriScore); else noNutriDetail">
+                  {{ selectedProduct.nutriScore | uppercase }}
+                </ng-container>
+                <ng-template #noNutriDetail>
+                  <span class="fst-italic">No especificado</span>
+                </ng-template>
+              </span>
+
+              <span class="badge fs-6 nova-badge"
+                    [ngClass]="getNovaClass(selectedProduct.novaGroup)"
+                    data-testid="detail-nova">
+                Grupo NOVA:
+                <ng-container *ngIf="hasValue(selectedProduct.novaGroup); else noNovaDetail">
+                  {{ selectedProduct.novaGroup }}
+                </ng-container>
+                <ng-template #noNovaDetail>
+                  <span class="fst-italic">No especificado</span>
+                </ng-template>
+              </span>
+            </div>
+
+            <!-- Categorías -->
+            <div class="mb-3" data-testid="detail-categorias">
+              <strong>Categorías: </strong>
+              <ng-container *ngIf="hasItems(selectedProduct.categorias); else noCatDetail">
+                <span>{{ selectedProduct.categorias!.join(', ') }}</span>
+              </ng-container>
+              <ng-template #noCatDetail>
+                <span class="text-muted fst-italic">No especificado</span>
+              </ng-template>
+            </div>
+
+            <!-- Ingredientes -->
+            <div class="mb-3" data-testid="detail-ingredientes">
+              <strong>Ingredientes:</strong>
+              <p class="mb-0 mt-1" *ngIf="hasItems(selectedProduct.ingredientes); else noIngDetail">
+                {{ selectedProduct.ingredientes!.join(', ') }}
+              </p>
+              <ng-template #noIngDetail>
+                <p class="mb-0 mt-1 text-muted fst-italic">No especificado</p>
+              </ng-template>
+            </div>
+
+            <!-- Alérgenos -->
+            <div class="mb-3" data-testid="detail-alergenos">
+              <strong>Alérgenos:</strong>
+              <div class="mt-1" *ngIf="hasItems(selectedProduct.alergenos); else noAllergensDetail">
+                <span *ngFor="let alergeno of selectedProduct.alergenos"
+                      class="badge bg-warning text-dark me-1 mb-1">
+                  {{ alergeno }}
+                </span>
+              </div>
+              <ng-template #noAllergensDetail>
+                <p class="mb-0 mt-1 text-muted fst-italic">No especificado</p>
+              </ng-template>
+            </div>
+          </div>
+        </div>
+
+        <!-- Evaluación de preferencias (RF-12, RN-1, RN-2): visible al agregar y tras el alta -->
+        <div *ngIf="pantryEvaluation && (isAddToPantryOpen || addToPantrySuccess)"
+             class="alert mt-3 mb-0"
+             [ngClass]="{
+            'alert-warning': pantryEvaluation.kind === 'incompatible',
+            'alert-secondary': pantryEvaluation.kind === 'unverifiable',
+            'alert-info': pantryEvaluation.kind === 'clear'
+          }"
+             role="status"
+             data-testid="pantry-evaluation"
+             [attr.data-kind]="pantryEvaluation.kind">
+          <strong class="d-block mb-1" [ngSwitch]="pantryEvaluation.kind">
+            <span *ngSwitchCase="'incompatible'">Advertencia informativa según tus preferencias</span>
+            <span *ngSwitchCase="'unverifiable'">No verificable</span>
+            <span *ngSwitchDefault>Sin coincidencias detectadas</span>
+          </strong>
+          <p class="mb-1">{{ pantryEvaluation.mensaje }}</p>
+          <ul class="mb-1" *ngIf="pantryEvaluation.coincidencias.length > 0" data-testid="pantry-evaluation-matches">
+            <li *ngFor="let coincidencia of pantryEvaluation.coincidencias">{{ coincidencia }}</li>
+          </ul>
+          <small class="d-block" data-testid="pantry-evaluation-disclaimer">
+            {{ pantryEvaluation.leyenda }}
+          </small>
+        </div>
+
+        <!-- Formulario inline para agregar a mi despensa -->
+        <div *ngIf="isAddToPantryOpen" class="border-top pt-3 mt-3" data-testid="add-pantry-form">
+          <h6 class="mb-3">Agregar a mi despensa</h6>
+          <form [formGroup]="pantryForm" (ngSubmit)="confirmAddToPantry()" class="row g-3">
+            <div class="col-12 col-sm-4">
+              <label for="pantryCantidad" class="form-label">Cantidad</label>
+              <input id="pantryCantidad"
+                     type="number"
+                     step="any"
+                     min="0.01"
+                     class="form-control"
+                     formControlName="cantidad" />
+              <div *ngIf="pantryForm.get('cantidad')?.hasError('min')" class="text-danger small mt-1">
+                La cantidad debe ser mayor a cero.
+              </div>
+            </div>
+            <div class="col-12 col-sm-4">
+              <label for="pantryUnidad" class="form-label">Unidad</label>
+              <input id="pantryUnidad"
+                     type="text"
+                     class="form-control"
+                     placeholder="Ej: unidades, kg, ml"
+                     formControlName="unidad" />
+              <div *ngIf="pantryForm.get('unidad')?.hasError('maxlength')" class="text-danger small mt-1">
+                La unidad no puede superar los 50 caracteres.
+              </div>
+            </div>
+            <div class="col-12 col-sm-4">
+              <label for="pantryVencimiento" class="form-label">Vencimiento</label>
+              <input id="pantryVencimiento"
+                     type="date"
+                     class="form-control"
+                     formControlName="fechaVencimiento" />
+              <div *ngIf="pantryForm.get('fechaVencimiento')?.hasError('invalidDate')" class="text-danger small mt-1">
+                Ingresá una fecha válida.
+              </div>
+            </div>
+            <div class="col-12 d-flex justify-content-end gap-2">
+              <button type="button"
+                      class="btn btn-outline-secondary btn-sm"
+                      [disabled]="isAddingToPantry"
+                      data-testid="cancel-add-pantry"
+                      (click)="cancelAddToPantry()">
+                Cancelar
+              </button>
+              <button type="submit"
+                      class="btn btn-success btn-sm"
+                      [disabled]="pantryForm.invalid || isAddingToPantry"
+                      data-testid="confirm-add-pantry">
+                Confirmar alta
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Feedback de alta en despensa -->
+        <div *ngIf="addToPantrySuccess" class="alert alert-success mt-3 mb-0" data-testid="add-pantry-success">
+          Producto agregado correctamente a tu despensa.
+        </div>
+        <div *ngIf="addToPantryError" class="alert alert-danger mt-3 mb-0">
+          {{ addToPantryError }}
+        </div>
+
+        <!-- Aviso obligatorio RN-1 -->
+        <div class="alert alert-secondary small mt-4 mb-0" data-testid="disclaimer-rn1">
+          <i class="fa fa-info-circle me-1"></i>
+          Esta información es provista por Open Food Facts y no constituye consejo médico.
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button *ngIf="!isAddToPantryOpen"
+                type="button"
+                class="btn btn-success"
+                [disabled]="isAddingToPantry"
+                data-testid="add-to-pantry-button"
+                (click)="startAddToPantry()">
+          + Agregar a mi despensa
+        </button>
+        <button type="button"
+                class="btn btn-secondary"
+                data-testid="footer-close-button"
+                (click)="closeDetail()">
+          Cerrar
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
